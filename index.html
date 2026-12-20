@@ -1,13 +1,13 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MIKA — 视觉设计作品集</title>
 <style>
-*{box-sizing:border-box}html{scroll-behavior:smooth;--lime:#c0ff35;--ink:#10181d}body{margin:0;color:var(--ink);font:15px Arial,"Microsoft Yahei",sans-serif}a,button{color:inherit;text-decoration:none;cursor:pointer;font:inherit;border:0;background:none;padding:0}button,a{transition:.25s}button:hover,a:hover{opacity:.8}svg{vertical-align:middle;width:1.2em;height:1.2em}#home{height:100svh;min-height:680px;position:relative;isolation:isolate;overflow:hidden;background:#add9ff}#bg,.film{position:absolute;width:100%;height:100%;object-fit:cover;object-position:60% 42%;z-index:-2}#home:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 60%,#172a3938 82%,#11231360)}#home.custom:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ffffffe0,transparent 90%);z-index:-1}
+*{box-sizing:border-box}html{scroll-behavior:smooth;--lime:#c0ff35;--ink:#10181d}body{margin:0;color:var(--ink);font:15px Arial,"Microsoft Yahei",sans-serif}a,button{color:inherit;text-decoration:none;cursor:pointer;font:inherit;border:0;background:none;padding:0}button,a{transition:.25s}button:hover,a:hover{opacity:.8}svg{vertical-align:middle;width:1.2em;height:1.2em}#home{height:100vh;height:100svh;min-height:680px;position:relative;isolation:isolate;overflow:hidden;background:#add9ff}#bg,.film{position:absolute;width:100%;height:100%;object-fit:cover;object-position:60% 42%;z-index:-2}#home:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 60%,#172a3938 82%,#11231360)}#home.custom:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ffffffe0,transparent 90%);z-index:-1}
 nav,.pill,.brand,.controls,.line,.contact,.tabs,footer{display:flex;align-items:center;gap:10px}nav,.line,footer{justify-content:space-between}
 nav{position:absolute;top:24px;width:min(84%,1260px);left:50%;transform:translateX(-50%);background:#ffffffb8;border:1px solid #fff9;padding:8px;border-radius:60px;backdrop-filter:blur(20px);font-size:14px;font-weight:600}
 .brand,.contact,.pill,.tabs button{border-radius:60px;padding:0 21px;height:42px}.brand{font:bold 23px Arial;letter-spacing:-1.4px;background:var(--lime);gap:6px}.brand svg{width:25px}.contact{background:var(--ink);color:white}.links{display:flex;gap:42px}.links a:first-child:before{content:'';display:inline-block;background:#182223;width:6px;height:6px;border-radius:100%;margin:0 7px 2px 0}
 .intro{position:absolute;left:max(11%,50% - 584px);top:37%;transform:translateY(-50%)}
 h1,h2,p{margin:0}h1{font:1000 min(11.2vw,17vh)/.88 Arial;letter-spacing:-.055em;-webkit-text-stroke:.01em;position:relative}h1 span{display:block;font-size:.58em;letter-spacing:-.037em;-webkit-text-stroke:0;margin-top:.1em}
 .intro p{font-size:clamp(15px,1.32vw,23px);margin:26px 0 0 .28em;letter-spacing:.045em;font-weight:500}
-.deck{position:absolute;bottom:4svh;left:4%;width:92%}.pill{font-size:13px;font-weight:600;background:#fffe;height:35px;padding:0 16px;gap:7px;backdrop-filter:blur(12px)}.pill:hover,.contact:hover,.tabs button:hover{background:var(--lime);color:var(--ink);opacity:1}.controls{justify-content:flex-end;margin-bottom:12px}
+.deck{position:absolute;bottom:4vh;bottom:4svh;left:4%;width:92%}.pill{font-size:13px;font-weight:600;background:#fffe;height:35px;padding:0 16px;gap:7px;backdrop-filter:blur(12px)}.pill:hover,.contact:hover,.tabs button:hover{background:var(--lime);color:var(--ink);opacity:1}.controls{justify-content:flex-end;margin-bottom:12px}
 .tile{position:relative;display:block;overflow:hidden;border-radius:19px;isolation:isolate;background:#edf0ee}.tile:hover{opacity:1}
 .controls{margin-bottom:24px;position:relative;z-index:3;width:fit-content;margin-left:auto}
 nav .brand{padding:0;aspect-ratio:1;justify-content:center}
@@ -20,6 +20,7 @@ main,footer{width:min(84%,1200px);margin:auto}#works,#about{padding:100px 0}.lin
 
 #about{border-top:1px solid #ddd}#about p{line-height:2;font-size:17px;letter-spacing:0}footer{border-top:1px solid #ddd;padding:34px 0 60px;flex-wrap:wrap}footer a{font-size:18px}
 dialog{padding:32px;border:0;border-radius:25px;color:inherit;width:min(92%,480px);max-height:92svh}dialog::backdrop{background:#0d172180;backdrop-filter:blur(10px)}body:has(dialog[open]){overflow:hidden}.close{position:absolute;right:18px;top:18px;background:white;width:34px;height:34px;border-radius:50%;font-size:24px;z-index:2}dialog p{margin:14px 0;line-height:1.7;color:#56605f}dialog h3{font-size:24px;margin:0}#art{aspect-ratio:1;position:relative;overflow:hidden;isolation:isolate}.info{padding:22px}.info button{font-size:14px}small{color:#667}
+@media(min-width:851px) and (orientation:landscape){#home{height:100vh}.deck{bottom:4vh}}
 @media(max-width:850px){.tabs button{padding:0 13px}.links{gap:20px}#home{min-height:640px}.deck{width:92%}.intro{left:7%}#bg,.film{object-position:71% center}}
 @media(max-width:700px) or (max-aspect-ratio:4/5){
 nav{width:92%;top:16px;font-size:12px;padding:5px}.brand,.contact{height:35px;padding:0 12px;gap:4px}.brand{font-size:18px}.brand svg{width:19px}.links{gap:14px}.links a:first-child{display:none}.intro{left:6%;top:21%}h1{font-size:13vw}.intro p{font-size:12px;margin-top:12px;max-width:48vw;line-height:1.65}#bg,.film{height:77%;top:15%;object-position:79% 50%;mask-image:linear-gradient(transparent,#000 15%,#000 88%,transparent)}#home{background:linear-gradient(#aed9fe 30%,#f5fcff 70%,#65854d 90%)}#home.custom :is(#bg,.film){height:100%;top:0;mask-image:none}
@@ -106,7 +107,7 @@ main,footer{width:90%}#works,#about{padding:60px 0}.tabs{gap:4px}.tabs button{fo
 @media(max-width:700px) or (max-aspect-ratio:4/5){#grid button:has(.keyboard-cover){aspect-ratio:16/9}}
 </style>
 <link rel="stylesheet" href="assets/features.css">
-<link rel="stylesheet" href="assets/hero.css">
+<link rel="stylesheet" href="assets/hero.css?v=104a">
 <link rel="stylesheet" href="assets/motion.css">
 <link rel="stylesheet" href="assets/studio.css">
 <link rel="icon" href="data:,">

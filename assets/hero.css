@@ -75,6 +75,7 @@ nav .brand {touch-action:manipulation;user-select:none}
 #pause.playing .play-icon,#pause:not(.playing) .pause-icon {display:none}
 #cards {
   position:relative;
+  width:calc(min(92vw,1800px,210vh) * var(--size,1));
   width:calc(min(92vw,1800px,210svh) * var(--size,1));
   height:calc(var(--card-width,11vw) * .66);
   margin-inline:auto;
