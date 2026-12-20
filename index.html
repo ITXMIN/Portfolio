@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MIKA — 视觉设计作品集</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>个人网站</title>
 <style>
 *{box-sizing:border-box}html{scroll-behavior:smooth;--lime:#c0ff35;--ink:#10181d}body{margin:0;color:var(--ink);font:15px Arial,"Microsoft Yahei",sans-serif}a,button{color:inherit;text-decoration:none;cursor:pointer;font:inherit;border:0;background:none;padding:0}button,a{transition:.25s}button:hover,a:hover{opacity:.8}svg{vertical-align:middle;width:1.2em;height:1.2em}#home{height:100vh;height:100svh;min-height:680px;position:relative;isolation:isolate;overflow:hidden;background:#add9ff}#bg,.film{position:absolute;width:100%;height:100%;object-fit:cover;object-position:60% 42%;z-index:-2}#home:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 60%,#172a3938 82%,#11231360)}#home.custom:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#ffffffe0,transparent 90%);z-index:-1}
 nav,.pill,.brand,.controls,.line,.contact,.tabs,footer{display:flex;align-items:center;gap:10px}nav,.line,footer{justify-content:space-between}
@@ -373,7 +373,7 @@ function show(list,k,route=true){
  }
  document.querySelectorAll('model-viewer[data-local]').forEach(el=>URL.revokeObjectURL(el.dataset.local))
  detail.dataset.project=id
- document.title=name+' · MIKA'
+ document.title=name+' · 个人网站'
  const panel=$('#feature'),standard=$('.case-layout')
  clearFeature(panel)
  standard.hidden=!!work
@@ -409,7 +409,7 @@ function routeDetail(){
   show(list,list.indexOf(id),false)
  }else{
   if(detail.open){document.querySelectorAll('model-viewer[data-local]').forEach(el=>URL.revokeObjectURL(el.dataset.local));$('#project-video')?.remove();$('#project-media')?.remove();clearFeature($('#feature'));detail.close()}
-  document.title='MIKA — 视觉设计作品集'
+  document.title='个人网站'
  }
 }
 function leaveDetail(){
