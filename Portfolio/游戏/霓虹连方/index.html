@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>霓虹连方</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 50% 20%,#20365b,#080f20 72%);color:white;font:14px Arial,"Microsoft Yahei",sans-serif;margin:0;display:grid;place-items:center;height:100dvh}
+main{width:min(94vw,54vh,440px)}header,.pad{display:flex;align-items:center;justify-content:space-between;gap:6px}h1{font-size:clamp(18px,3vh,26px);margin:0}b{color:#baff54;font:700 21px monospace}
+section{margin:10px auto;position:relative;width:min(100%,38vh)}canvas{display:block;width:100%;background:#091425;border-radius:16px;box-shadow:0 0 0 1px #96baff55,0 15px 35px #0004}
+button{border:0;color:white;background:#ffffff1f;border-radius:12px;min-height:38px;padding:8px;cursor:pointer;font:inherit;touch-action:manipulation}
+.pad button{flex:1;padding:6px 0}button:active{background:#5075a9}
+#mask{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#091429bc;border-radius:16px;backdrop-filter:blur(5px);padding:12px}
+#mask[hidden]{display:none}#start{font-weight:bold;background:#baff54;color:#142419;margin:12px auto;width:130px}
+h2{margin:0;font-size:24px}p{font-size:12px;line-height:1.7;color:#cee2ff;margin:8px auto;text-align:center}
+@media(max-height:550px){main{width:min(96vw,370px)}section{width:31vh;margin:5px auto}main>p{display:none}h2{font-size:16px}#mask p{display:none}#start{width:auto}}
+</style>
+<main><header><h1>霓虹连方</h1><b id="score">00000</b><button id="pause">暂停</button></header>
+<section><canvas width="560" height="960"></canvas><div id="mask"><h2>四色连击</h2><p>相同颜色横竖相连满 4 格消除<br>连续消除可获得倍数奖励</p><button id="start">开始游戏</button></div></section>
+<div class="pad"><button data-key="ArrowLeft">左移</button><button data-key="ArrowUp">旋转</button><button data-key="ArrowRight">右移</button><button data-key="ArrowDown">下移</button><button data-key="Space">落下</button></div>
+<p>方向键移动与旋转 · 空格落下 · P 暂停</p></main>
+<script>
+const $=s=>document.querySelector(s),ctx=$('canvas').getContext('2d')
+const colors=['','#baff54','#58dbff','#ff698e','#ffbc59'],icons=['','✦','●','♥','◆'],dirs=[[0,-1],[1,0],[0,1],[-1,0]]
+let grid,piece,score=0,state='ready',clock=0,last=0,sparks=[],combo=0
+const random=()=>1+Math.floor(Math.random()*4)
+function cells(p=piece){let [dx,dy]=dirs[p.r];return [[p.x,p.y,p.a],[p.x+dx,p.y+dy,p.b]]}
+function fits(p){return cells(p).every(([x,y])=>x>=0&&x<7&&y>=0&&y<12&&!grid[y][x])}
+function move(dx,dy,r=0){
+ let p={...piece,x:piece.x+dx,y:piece.y+dy,r:(piece.r+r)%4}
+ if(!fits(p))return false
+ piece=p;return true
+}
+function overlay(next,title,label){
+ state=next;$('#mask').hidden=false;$('h2').textContent=title;$('#start').textContent=label
+}
+function spawn(){
+ piece={x:3,y:1,r:0,a:random(),b:random()};clock=0
+ if(!fits(piece))overlay('end','得分 '+score,'再来一局')
+}
+function reset(){
+ grid=Array.from({length:12},()=>Array(7).fill(0))
+ score=0;sparks=[];combo=0;spawn()
+}
+function settle(){
+ for(const [x,y,c] of cells())grid[y][x]=c
+ combo=0
+ while(true){
+  for(let x=0;x<7;x++){
+   let row=11
+   for(let y=11;y>=0;y--)if(grid[y][x])grid[row--][x]=grid[y][x]
+   while(row>=0)grid[row--][x]=0
+  }
+  let seen=new Set(),clear=[]
+  for(let y=0;y<12;y++)for(let x=0;x<7;x++){
+   let c=grid[y][x];if(!c||seen.has(y*7+x))continue
+   let group=[[x,y]];seen.add(y*7+x)
+   for(const [a,b] of group)for(const [dx,dy] of dirs){
+    let i=a+dx,j=b+dy,k=j*7+i
+    if(grid[j]?.[i]===c&&!seen.has(k)){group.push([i,j]);seen.add(k)}
+   }
+   if(group.length>=4)clear.push(...group)
+  }
+  if(!clear.length)break
+  score+=clear.length*20*(++combo)
+  for(const [x,y] of clear){
+   for(let i=0;i<8;i++)sparks.push({x:x*80+40,y:y*80+40,c:grid[y][x],vx:Math.random()*12-6,vy:-Math.random()*10,t:1})
+   grid[y][x]=0
+  }
+ }
+ spawn()
+}
+function block(x,y,c,alpha=1){
+ const a=x*80,b=y*80
+ ctx.globalAlpha=alpha;ctx.fillStyle=colors[c];ctx.beginPath();ctx.roundRect(a+4,b+4,72,72,19);ctx.fill()
+ ctx.fillStyle='#0a1a3966';ctx.font='bold 37px Arial';ctx.textAlign='center';ctx.fillText(icons[c],a+40,b+53);ctx.globalAlpha=1
+}
+function draw(){
+ ctx.clearRect(0,0,560,960)
+ grid.forEach((row,y)=>row.forEach((c,x)=>{
+  if(c)block(x,y,c)
+  else{ctx.fillStyle='#accbff33';ctx.fillRect(x*80+38,y*80+38,4,4)}
+ }))
+ let ghost={...piece}
+ while(fits({...ghost,y:ghost.y+1}))ghost.y++
+ for(let c of cells(ghost))block(...c,.18)
+ for(let c of cells())block(...c)
+ for(const s of sparks){
+  ctx.fillStyle=colors[s.c];ctx.globalAlpha=s.t;ctx.fillRect(s.x,s.y,10,10)
+  s.x+=s.vx;s.y+=s.vy;s.vy+=.5;s.t-=.035
+ }
+ ctx.globalAlpha=1;sparks=sparks.filter(s=>s.t>0)
+ $('#score').textContent=String(score).padStart(5,'0')
+}
+function tick(now){
+ if(state!=='play')return
+ clock+=Math.min(80,now-last);last=now
+ if(clock>Math.max(180,740-score*.1)){clock=0;if(!move(0,1))settle();draw()}
+ else if(sparks.length)draw()
+ requestAnimationFrame(tick)
+}
+function start(){
+ if(state==='play')return
+ if(state!=='paused')reset()
+ $('#mask').hidden=true;state='play';last=performance.now();draw();requestAnimationFrame(tick)
+}
+function pause(){if(state==='play')overlay('paused','已暂停','继续游戏')}
+function input(k){
+ if(k==='KeyP'){if(state==='paused')start();else pause();return}
+ if(state!=='play'){if(k==='Space'||k==='Enter')start();return}
+ if(k==='ArrowLeft')move(-1,0)
+ if(k==='ArrowRight')move(1,0)
+ if(k==='ArrowUp')move(0,0,1)||move(1,0,1)||move(-1,0,1)||move(0,-1,1)
+ if(k==='ArrowDown'&&!move(0,1))settle()
+ if(k==='Space'){while(move(0,1))score++;settle()}
+ draw()
+}
+document.onkeydown=e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyP','Space','Enter'].includes(e.code)){e.preventDefault();if(!e.repeat||e.code.startsWith('Arrow'))input(e.code)}}
+$('.pad').onclick=e=>{if(e.target.dataset.key)input(e.target.dataset.key)}
+$('#start').onclick=start;$('#pause').onclick=()=>input('KeyP')
+window.onblur=pause;reset();draw()
+</script></html>

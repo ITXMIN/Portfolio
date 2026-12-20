@@ -1,0 +1,80 @@
+.work-surface {position:absolute;inset:0;border-radius:inherit}
+.scroll-fade {
+  position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:linear-gradient(transparent 84%,#09091132 92%,#090911ac 98%,var(--works-base) 100%);
+}
+/* Feather the last few pixels of the blurred cards into the same backdrop. */
+#home .deck::after {
+  content:"";position:absolute;left:-5vw;right:-5vw;bottom:-4svh;
+  height:clamp(80px,13svh,180px);pointer-events:none;
+  background:linear-gradient(transparent,#09091136 44%,#090911cf 85%,var(--works-base));
+  opacity:var(--edge-fade,0);
+}
+#opening {display:none}
+.entering #opening {
+  display:block;position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden;
+}
+#opening div,#opening canvas {position:absolute;inset:0;width:100%;height:100%}
+#opening div {
+  background:radial-gradient(ellipse at center,#183957,#0a172d 46%,#050c17);
+}
+.entering .intro h1,.entering .intro p,.entering .controls>button {animation:none}
+.entering:not(.revealing) .intro,.entering:not(.revealing) nav,.entering:not(.revealing) .deck {visibility:hidden}
+.entered .intro h1,.entered .intro p,.entered .controls>button {animation:none}
+@media (prefers-reduced-motion:no-preference) {
+  /* Motion on the children leaves the layout editor's transforms intact. */
+  .intro h1,.intro p {
+    animation:title-in 1.6s cubic-bezier(.33,0,.22,1) backwards;
+    animation-play-state:var(--title-state,paused);
+  }
+  .intro p {animation-delay:.18s}
+  .controls > button {animation:arrive .55s .2s cubic-bezier(.18,.75,.22,1) backwards}
+  .controls > button:nth-child(2) {animation-delay:.25s}
+  .controls > button:nth-child(3) {animation-delay:.3s}
+  .intro,.deck {z-index:1}
+  .scroll-fade::before {
+    content:"";position:absolute;inset:0;opacity:var(--fade,0);
+    background:linear-gradient(transparent 48%,#09091136 64%,#090911bf 82%,var(--works-base) 98%);
+  }
+  #grid .tile {transition:translate .4s ease,box-shadow .4s ease}
+  #grid.floating .tile,#grid.floating .tile:has(.keyboard-cover) {background:transparent;box-shadow:none}
+  #grid.floating .tile-face:has(.keyboard-cover) {background:#c4c3c8}
+  #grid.floating .work-surface {
+    --lift:min(var(--drift),1.4vw);
+    animation:work-float calc(var(--period) * var(--tempo)) ease-in-out
+      calc(var(--period) * var(--phase)) infinite;
+  }
+  #grid.floating .tile:is(:hover,:focus-visible,:active,.part-picked) .work-surface,
+  body:has(dialog[open]) #grid.floating .work-surface {animation-play-state:paused}
+  #grid .tile:is(:hover,:focus-visible) {translate:0 -5px;box-shadow:0 12px 32px #152d4520}
+  #grid .caption {transition:transform .4s ease}
+  #grid .tile:is(:hover,:focus-visible) .caption {transform:translateY(-5px)}
+  .tabs button:active {scale:.95}
+}
+@keyframes work-float {
+  0%,100% {transform:translate3d(0,calc(-1 * var(--lift)),0) rotate(calc(var(--sway) * -.45deg))}
+  50% {transform:translate3d(calc(var(--sway) * var(--lift) * .28),var(--lift),0) rotate(calc(var(--sway) * .45deg))}
+}
+@keyframes title-in {
+  from {opacity:0;transform:translate3d(0,14px,0)}
+  to {opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes arrive {
+  from {opacity:0;transform:translateY(18px);filter:blur(7px)}
+  to {opacity:1;transform:none;filter:none}
+}
+.previewing #layout-panel {visibility:hidden}
+#opening-settings {border-top:1px solid #ffffff21;margin-top:14px}
+#opening-settings summary {cursor:pointer;padding:14px 0 4px;font-weight:600}
+#opening-settings summary span {float:right;color:var(--lime);font-weight:400}
+#layout-panel #opening-settings label {min-height:37px;grid-template-columns:40px 1fr 48px}
+#opening-settings .opening-options {padding-top:7px}
+#layout-panel #opening-settings :is(select,input[type=text]) {
+  grid-column:2/-1;width:100%;font-size:13px;color:white;background:#283442;
+  border:1px solid #ffffff29;border-radius:7px;padding:6px 8px;
+}
+#opening-settings output {text-align:right;font-variant-numeric:tabular-nums}
+#opening-settings:not([data-mode=ascii]) .ascii-options,
+#layout-panel #opening-settings[data-mode=off] [data-effect] {display:none}
+#layout-panel #opening-preview {background:var(--lime);color:var(--ink);font-weight:600}
+#layout-panel #opening-preview:disabled {opacity:.38;cursor:default}
