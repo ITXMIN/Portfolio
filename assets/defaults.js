@@ -64,14 +64,15 @@ window.siteDefaults = {
     ]
   },
   "worksEffects": {
-    "seed": 3025461845,
-    "layoutSeed": 3290859971,
+    "seed": 1558673978,
+    "layoutSeed": 9143372,
     "randomLayout": true,
     "hoverZoom": 12,
     "spacing": 30,
     "centerZoom": false,
     "musicEnabled": true,
     "musicCollapse": true,
+    "musicDrag": true,
     "musicAuto": true,
     "musicVolume": 22,
     "musicSize": 100,
@@ -103,6 +104,9 @@ window.siteDefaults = {
   "copy": {
     "14": {
       "bili": "【第十一届世界渲染大赛-超时空错误】 https://www.bilibili.com/video/BV1QJYfzJEpr/?share_source=copy_web&vd_source=e91fccef68fee8b0517d2c92c1656e60"
+    },
+    "15": {
+      "model": "assets/library/1d1391cca28aafa433a2562d.glb"
     },
     "30": {
       "note": "为UINEER品牌制作的U9系列人体工学鼠标展示动画。"
@@ -172,6 +176,21 @@ window.siteDefaults = {
         "align": "center"
       },
       "gap": 35
+    },
+    "m:site:title": {
+      "text": "ITXMIN"
+    },
+    "d:work14:model": {
+      "modelView": {
+        "spin": true,
+        "angle": 335,
+        "distance": 105,
+        "backdrop": "#203249",
+        "lighting": "neutral",
+        "exposure": 1,
+        "shadow": 1,
+        "softness": 1
+      }
     }
   }
 };

@@ -41,7 +41,7 @@
     preview.disabled=config.mode==='off';
     window.openingSettings={...config,colors:palettes[config.palette]};
     if(save) {
-      try { localStorage.setItem(key,JSON.stringify(config)); }
+      try { previewStore.setItem(key,JSON.stringify(config)); }
       catch {panel.querySelector('p').textContent='动画设置仅本次有效';}
     }
   }
@@ -52,7 +52,7 @@
     }
   }
   let saved;
-  try {saved=JSON.parse(localStorage.getItem(key));} catch {}
+  try {saved=JSON.parse(previewStore.getItem(key));} catch {}
   populate(saved||window.siteDefaults.opening||defaults);
   sync(false);
   function fit(){

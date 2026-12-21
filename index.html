@@ -110,6 +110,7 @@ main,footer{width:90%}#works,#about{padding:60px 0}.tabs{gap:4px}.tabs button{fo
 <link rel="stylesheet" href="assets/hero.css?v=104a">
 <link rel="stylesheet" href="assets/motion.css">
 <link rel="stylesheet" href="assets/studio.css">
+<link rel="stylesheet" href="assets/work-sort.css">
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/palette.svg">
 <script>
 if((!location.hash || location.hash==='#home') && !matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -117,15 +118,31 @@ if((!location.hash || location.hash==='#home') && !matchMedia('(prefers-reduced-
  window.openingFallback=setTimeout(()=>document.documentElement.classList.remove('entering'),4500)
 }
 </script>
-<script src="assets/defaults.js"></script><script defer src="assets/layout.js"></script><script defer src="assets/specular.js"></script>
+<script>
+// The local editor previews changes in this document only. Keep older browser drafts intact.
+const temporaryPreview=location.origin==='http://127.0.0.1:8765' && new URLSearchParams(location.search).has('edit')
+const previewStore=(()=>{
+ const memory=new Map()
+ return temporaryPreview ? {
+   getItem:k=>memory.get(k)??null,
+   setItem:(k,v)=>memory.set(k,String(v)),
+   removeItem:k=>memory.delete(k)
+ } : {
+   getItem:k=>localStorage.getItem(k),
+   setItem:(k,v)=>localStorage.setItem(k,v),
+   removeItem:k=>localStorage.removeItem(k)
+ }
+})()
+</script>
+<script src="assets/defaults.js?v=104m"></script><script defer src="assets/layout.js?v=104m"></script><script defer src="assets/specular.js"></script>
 <script defer src="assets/motion.js"></script>
 <script defer src="assets/ghost-fibers.js"></script>
 <script src="assets/about-image.js"></script>
 <script defer src="assets/music-list.js"></script>
 <script defer src="assets/music.js?v=104b"></script>
-<script defer src="assets/works-effects.js?v=104b"></script>
+<script defer src="assets/works-effects.js?v=104m"></script>
 <script defer src="assets/gradient-ascii.js"></script>
-<script defer src="assets/opening-settings.js"></script>
+<script defer src="assets/opening-settings.js?v=104m"></script>
 <script defer src="assets/light-tunnel.js"></script>
 <style>html:not(.has-contact):not(:has(#layout-panel:not([hidden]))) :is(nav .contact,#contact>div,#contact>strong){display:none!important}</style><meta name="version" content="v1.0.4"><body>
 <div id="opening" aria-hidden="true"><div></div><canvas></canvas></div>
@@ -189,7 +206,7 @@ if((!location.hash || location.hash==='#home') && !matchMedia('(prefers-reduced-
 <div class="case-foot"><div class="index"><strong id="counter"></strong><small id="total"></small></div>
 <div class="case-actions"><button id="prev">上一项目</button><button id="next">下一项目</button></div></div>
 </article></dialog>
-<script src="assets/reel.js"></script><script src="assets/gallery.js"></script><script src="assets/catalog.js"></script><script src="assets/copy.js"></script><script src="assets/features.js"></script><script src="assets/editor.js?v=104b"></script><script src="assets/games-list.js"></script><script defer src="assets/games.js"></script><script defer src="assets/studio.js?v=104b"></script>
+<script src="assets/reel.js?v=104m"></script><script src="assets/gallery.js"></script><script src="assets/catalog.js"></script><script src="assets/copy.js"></script><script src="assets/features.js"></script><script src="assets/editor.js?v=104m"></script><script src="assets/games-list.js"></script><script defer src="assets/games.js"></script><script defer src="assets/work-sort.js?v=104m"></script><script defer src="assets/studio.js?v=104m"></script>
 <script>
 const $=s=>document.querySelector(s),categories=['产品渲染','IP 人物','摄影','实验','动态设计','全部']
 const projects=[
@@ -375,6 +392,7 @@ function show(list,k,route=true){
  detail.dataset.project=id
  document.title=name+' · 梦里见'
  const panel=$('#feature'),standard=$('.case-layout')
+ window.restoreWorkShell?.()
  clearFeature(panel)
  standard.hidden=!!work
  panel.hidden=!work
@@ -395,6 +413,7 @@ function show(list,k,route=true){
  $('#prev').onclick=()=>show(list,(k+list.length-1)%list.length)
  $('#next').onclick=()=>show(list,(k+1)%list.length)
  addProjectMedia(id)
+ window.prepareWorkOrder?.()
  if(!detail.open)detail.showModal()
  detail.scrollTop=0
  window.studioRefresh?.()
@@ -408,7 +427,7 @@ function routeDetail(){
   const list=history.state?.list?.includes(id)?history.state.list:ids
   show(list,list.indexOf(id),false)
  }else{
-  if(detail.open){document.querySelectorAll('model-viewer[data-local]').forEach(el=>URL.revokeObjectURL(el.dataset.local));$('#project-video')?.remove();$('#project-media')?.remove();clearFeature($('#feature'));detail.close()}
+  if(detail.open){document.querySelectorAll('model-viewer[data-local]').forEach(el=>URL.revokeObjectURL(el.dataset.local));$('#project-video')?.remove();$('#project-media')?.remove();window.restoreWorkShell?.();clearFeature($('#feature'));detail.close()}
   document.title='梦里见'
  }
 }

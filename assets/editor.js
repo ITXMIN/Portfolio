@@ -44,7 +44,7 @@ function initPortfolioCopy(){
    title,note,bili:features.get(id)?.bili||'',model:features.get(id)?.model||'',en:features.get(id)?.en??caseData[id]?.[0]??'',story:features.get(id)?.story??stories[id]??''
  }))
  let drafts={}, published=window.siteDefaults.copy||window.portfolioCopy||{}
- try{drafts=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ try{drafts=JSON.parse(previewStore.getItem(key))||{}}catch{}
  function data(id,local=true){
    const value={...source[id]}
    for(const layer of [published,local?drafts:null]){
@@ -67,7 +67,7 @@ function initPortfolioCopy(){
  }
  window.projectRecord=data
  window.pendingCopy=()=>drafts
- window.commitCopy=items=>{published=items;drafts={};try{localStorage.removeItem(key)}catch{}}
+ window.commitCopy=items=>{published=items;drafts={};try{previewStore.removeItem(key)}catch{}}
  ids.forEach(apply)
  addEventListener('DOMContentLoaded',()=>{
    const panel=$('#layout-panel'),open=document.createElement('button')
@@ -88,7 +88,7 @@ function initPortfolioCopy(){
     <label id="glb-picker" hidden>导入本地 GLB · 最大 64 MB<input type="file" accept=".glb"></label>
     <div class="copy-status" role="status"></div>
     <div class="copy-actions"><button id="undo-copy">撤销本作草稿</button><button id="view-copy">预览作品</button><button id="write-copy">保存修改</button></div>
-    <small>草稿仅本机可见。保存后，布局、文字、链接和开屏设置都会写进工作版和最新检查版。</small>`
+    <small>${temporaryPreview?'刷新或关闭页面会放弃未保存的修改。':'草稿仅本机可见。'}保存后，布局、文字、链接和开屏设置都会写进工作版和最新检查版。</small>`
    document.body.append(editor)
    const select=editor.querySelector('select'),status=editor.querySelector('[role=status]')
    const controls=Object.fromEntries(fields.map(f=>[f,editor.querySelector('[name='+f+']')]))
@@ -117,7 +117,7 @@ function initPortfolioCopy(){
    const describe=id=>options.get(id).textContent=(drafts[id+1]?'● ':'')+categories[projects[id][1]]+'　/　'+projects[id][0]
    window.addEventListener('defaults-saved',()=>ids.forEach(describe))
    function persist(){
-     try{localStorage.setItem(key,JSON.stringify(drafts,(k,v)=>k==='model'&&stagedModels.has(v)?undefined:v))}
+     try{previewStore.setItem(key,JSON.stringify(drafts,(k,v)=>k==='model'&&stagedModels.has(v)?undefined:v))}
      catch{status.textContent='浏览器无法保存草稿，请直接设为网站默认。';return}
      summary()
    }
@@ -144,7 +144,7 @@ function initPortfolioCopy(){
    }
    function summary(){
      const n=Object.keys(drafts).length
-     status.textContent=n?'已保存本机草稿 · '+n+' 个项目待写入':'当前为网站文案，修改后自动保存本机草稿。'
+     status.textContent=temporaryPreview?(n?n+' 个项目待保存':'当前为已保存的文案'):n?'已保存本机草稿 · '+n+' 个项目待写入':'当前为网站文案，修改后自动保存本机草稿。'
    }
    function fill(){
      const item=data(+select.value)

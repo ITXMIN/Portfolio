@@ -22,7 +22,7 @@ function mountReel(row, cards) {
   const home = row.closest('#home')
   const mode = home.querySelector('#card-mode')
   let upright = true
-  try { upright = localStorage.getItem('mika.reel.mode') !== 'wide' } catch {}
+  try { upright = previewStore.getItem('mika.reel.mode') !== 'wide' } catch {}
   function updateMode() {
     row.classList.toggle('upright', upright)
     mode.setAttribute('aria-pressed', String(upright))
@@ -36,7 +36,7 @@ function mountReel(row, cards) {
     resize()
     schedule()
     if (!reduced.matches) row.animate([{opacity:.45,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'})
-    try { localStorage.setItem('mika.reel.mode', upright ? 'upright' : 'wide') } catch {}
+    try { previewStore.setItem('mika.reel.mode', upright ? 'upright' : 'wide') } catch {}
   })
   const count = cards.length
   const clamp = (n, bound) => Math.max(-bound, Math.min(n, bound))

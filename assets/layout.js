@@ -57,10 +57,10 @@
   const selectButtons = [...panel.querySelectorAll('[data-part]')];
   const info = panel.querySelector('p');
   const updateInfo = () => {
-    info.textContent = saved ? '拖动面板顶部可移位 · 调整自动保存在本机' : '浏览器存储不可用 · 调整仅本次生效';
+    info.textContent = temporaryPreview ? '未保存的修改在刷新或关闭页面后放弃' : saved ? '拖动面板顶部可移位 · 调整自动保存在本机' : '浏览器存储不可用 · 调整仅本次生效';
   };
   function save(){
-    try { localStorage.setItem(storageKey(), JSON.stringify(values)); saved = true; }
+    try { previewStore.setItem(storageKey(), JSON.stringify(values)); saved = true; }
     catch { saved = false; }
     updateInfo();
   }
@@ -117,7 +117,7 @@
     let data;
     defaults = readLayout(null,presets[mode()]);
     try {
-      data = JSON.parse(localStorage.getItem(storageKey()));
+      data = JSON.parse(previewStore.getItem(storageKey()));
     }
     catch { saved = false; }
     values = readLayout(data,defaults);
@@ -154,9 +154,9 @@
     const config = {[mode()]:values};
     const other = compact.matches ? 'desktop' : 'mobile';
     try {
-      const current = localStorage.getItem(storageKey());
+      const current = previewStore.getItem(storageKey());
       if(current) config[mode()] = readLayout(JSON.parse(current),defaults);
-      const previous = localStorage.getItem('mika.layout.v1.'+other);
+      const previous = previewStore.getItem('mika.layout.v1.'+other);
       if(previous) config[other] = readLayout(JSON.parse(previous),presets[other]);
     } catch {}
     const text = JSON.stringify({...config,opening:window.openingSettings});
@@ -188,7 +188,7 @@
   window.homeSettings=()=>{
     const config={[mode()]:values}
     const other=compact.matches?'desktop':'mobile'
-    try{config[other]=readLayout(JSON.parse(localStorage.getItem('mika.layout.v1.'+other)),presets[other])}
+    try{config[other]=readLayout(JSON.parse(previewStore.getItem('mika.layout.v1.'+other)),presets[other])}
     catch{config[other]=readLayout(null,presets[other])}
     return config
   }

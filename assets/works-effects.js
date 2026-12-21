@@ -122,7 +122,7 @@
     shuffle.disabled=!options.restAngle
     if(rearrange)arrangeWorks(grid)
     else setWorkAngles(grid)
-    if(save)try{localStorage.setItem(storage,JSON.stringify(options))}catch{}
+    if(save)try{previewStore.setItem(storage,JSON.stringify(options))}catch{}
     grid.classList.toggle('tiltable',options.tilt>0)
     fibers.hidden=options.mode!=='fibers'
     squares.hidden=options.mode!=='grid'
@@ -156,7 +156,7 @@
     apply(save)
   }
   let saved
-  try{saved=JSON.parse(localStorage.getItem(storage))}catch{}
+  try{saved=JSON.parse(previewStore.getItem(storage))}catch{}
   load(saved||window.siteDefaults.worksEffects,false)
   mediaSettings.oninput=music.oninput=drawer.oninput=()=>apply(true)
   music.ontoggle=()=>{if(music.open)music.scrollIntoView({block:'nearest'})}
@@ -177,5 +177,5 @@
     if(!card||!motion.matches||!window.worksEffects.tilt||e.pointerType==='touch'||card.classList.contains('part-picked'))return
     tiltCard(card,e,window.worksEffects.tilt)
   },{passive:true})
-  window.addEventListener('defaults-saved',()=>{try{localStorage.removeItem(storage)}catch{}})
+  window.addEventListener('defaults-saved',()=>{try{previewStore.removeItem(storage)}catch{}})
 })()

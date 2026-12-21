@@ -1,10 +1,10 @@
 (() => {
  const panel=$('#layout-panel'),root=document.documentElement
  panel.querySelector('header strong').firstChild.nodeValue='网站调试'
- const local=location.origin==='http://127.0.0.1:8765' && new URLSearchParams(location.search).has('edit')
+ const local=temporaryPreview
  const key='mika.parts.v1'
  let changes={},selected='',nodes=new Map()
- try{changes=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ try{changes=JSON.parse(previewStore.getItem(key))||{}}catch{}
  const parts={...siteDefaults.parts,...changes}
  const bio=$('.about-bio'),second=bio.cloneNode(false)
  const paragraphs=bio.textContent.split(/\n\s*\n/)
@@ -34,6 +34,7 @@
   <button id="pick-mode" aria-pressed="true" style="width:100%;margin:6px 0">点选编辑 · 开启</button>
   <small>点击页面部件编辑，按住 Alt 点击可正常浏览。</small>
   <button id="edit-about" style="width:100%;margin-top:6px">编辑「关于我」文字</button>
+  <button id="sort-work" hidden>☰　作品内容排序</button>
   <button id="choose-video" hidden>添加视频</button>
   <button id="choose-model" hidden>＋ 添加模型</button>
   <details><summary>页面部件</summary>
@@ -87,7 +88,7 @@
       <button id="reset-format">还原排版</button>
     </div>
     <div class="panel-actions"><button id="part-toggle"></button><button id="part-reset">恢复部件</button></div>
-    <small>自动排版时，下方内容随尺寸移动。关闭后可拖动定位。修改自动存为草稿。</small>
+    <small>自动排版时，下方内容随尺寸移动。关闭后可拖动定位。${local?'未保存的调整仅在当前页面生效。':'修改自动存为草稿。'}</small>
   </details>
   <details id="viewer-settings"><summary>大图查看器</summary>
     <label>按钮大小<input name="size" type="range" min="32" max="54"><output></output></label>
@@ -116,8 +117,8 @@
    const config={size:size.valueAsNumber,edge:edge.valueAsNumber,count:count.checked}
    parts[viewerKey()]=changes[viewerKey()]=config
    configureViewer(config)
-   try{localStorage.setItem(key,JSON.stringify(changes))}catch{}
-   status.textContent='本机草稿 · 尚未写入网站'
+   try{previewStore.setItem(key,JSON.stringify(changes))}catch{}
+   status.textContent=local?'临时预览 · 尚未保存':'本机草稿 · 尚未写入网站'
  }
  viewerSettings.querySelector('button').onclick=()=>{
    configureViewer(siteDefaults.parts?.[viewerKey()])
@@ -226,7 +227,9 @@
  function updateModelSource(id,value){
    setProjectModel(id,value)
    if(detail.open&&+detail.dataset.project===id){
-     addProjectMedia(id)
+     const top=detail.scrollTop
+     routeDetail()
+     detail.scrollTop=top
      refresh()
      if(value&&state(selected).off){change({off:false});focusPart()}
      nodes.get(selected)?.el.scrollIntoView({block:'center'})
@@ -385,6 +388,7 @@
    text.rows=item.copyField==='story'?6:3
    $('#part-toggle').textContent=c.off?'恢复显示':'隐藏部件'
    nodes.forEach(({el},id)=>el.classList.toggle('part-picked',!panel.hidden&&drawer.open&&id===selected))
+   window.positionSortButton?.()
    if(drawer.open)fitPanel()
  }
  function change(delta){
@@ -395,9 +399,9 @@
      const other=(selected.startsWith('d:')?'m:':'d:')+selected.slice(2)
      changes[other]=parts[other]={...state(other),text:delta.text}
    }
-   try{localStorage.setItem(key,JSON.stringify(changes))}catch{}
+   try{previewStore.setItem(key,JSON.stringify(changes))}catch{}
    update(nodes.get(selected).el,selected)
-   status.textContent='本机草稿 · 尚未写入网站'
+   status.textContent=local?'临时预览 · 尚未保存':'本机草稿 · 尚未写入网站'
  }
  list.onchange=()=>{
    selected=list.value
@@ -424,7 +428,7 @@
      setProjectText(id,item.copyField,text.value)
      const prefix=item.el.matches('.eyebrow')&&!item.el.closest('.miao')?categories[projects[id][1]]+(text.value?'　 /　 ':''):''
      item.el.textContent=prefix+text.value
-     status.textContent='文案草稿已保存 · 尚未写入网站'
+     status.textContent=local?'文案预览 · 尚未保存':'文案草稿已保存 · 尚未写入网站'
    }
  }
  $('#part-toggle').onclick=()=>{
@@ -501,6 +505,7 @@
      nodes.set(id,{el,label,noText,copyField});update(el,id)
    }
    const one=(name,label,selector,noText)=>add(name,label,host.querySelector(selector),noText)
+   $('#sort-work').hidden=!detail.open
    chooseVideo.hidden=!detail.open
    modelButton.hidden=!detail.open
    if(detail.open){
@@ -508,16 +513,16 @@
      chooseVideo.textContent=projectRecord(+detail.dataset.project).bili?'编辑视频':'＋ 添加视频'
      one('gallery','项目图集','.case-layout:not([hidden]) .gallery')
      one('title','项目标题','#feature:not([hidden]) h2,.case-layout:not([hidden]) #name',true)
-     one('en','英文标题','#feature:not([hidden]) .eyebrow,.case-layout:not([hidden]) #english',true)
-     one('note','项目简介','#feature:not([hidden]) p:not(.story),.case-layout:not([hidden]) #desc',true)
-     one('story','项目介绍 / 说明','#feature:not([hidden]) .story,.case-layout:not([hidden]) #story',true)
-     one('palette','项目配色','.case-layout:not([hidden]) .swatches,.chips')
-     one('credit','制作信息','.case-layout:not([hidden]) #credit')
+     one('en','英文标题','#feature .sort-copy #english,#feature:not([hidden]) .eyebrow,.case-layout:not([hidden]) #english',true)
+     one('note','项目简介','#feature .sort-copy #desc,#feature:not([hidden]):not(:has(.sort-copy)) p:not(.story),.case-layout:not([hidden]) #desc',true)
+     one('story','项目介绍 / 说明','#feature .sort-copy #story,#feature:not([hidden]) .story,.case-layout:not([hidden]) #story',true)
+     one('palette','项目配色','.sort-copy .swatches,.case-layout:not([hidden]) .swatches,.chips')
+     one('credit','制作信息','.sort-copy #credit,.case-layout:not([hidden]) #credit')
      one('video',$('#project-video video')?'视频（本地）':'视频（B 站）','#project-video',true)
      one('model','3D 查看器','#project-media .viewer',true)
      one('actions','项目翻页','.case-foot')
-     host.querySelectorAll('#feature figure').forEach((el,i)=>add('image'+i,'图片 '+(i+1),el))
-     host.querySelectorAll('#feature [data-mq],#feature h3,#feature figcaption,.case-layout:not([hidden]) h3').forEach((el,i)=>add('caption'+i,el.textContent,el))
+     host.querySelectorAll('#feature figure').forEach((el,i)=>add('image'+(el.dataset.originalIndex??i),'图片 '+(Number(el.dataset.originalIndex??i)+1),el))
+     host.querySelectorAll('#feature [data-mq],#feature h3,#feature figcaption,.case-layout:not([hidden]) h3').forEach((el,i)=>add('caption'+(el.dataset.originalCaption??i),el.textContent,el))
    }else if(host.id==='arcade'){
      one('title','游戏标题','h2')
      host.querySelectorAll('.game-card').forEach((el,i)=>{
@@ -559,11 +564,18 @@
    focusPart()
    panel.classList.toggle('in-dialog',host!==document.body)
  }
+ window.installWorkOrder({parts,commit(id,value){
+   parts[id]=changes[id]=value
+   try{
+     previewStore.setItem(key,JSON.stringify(changes))
+     status.textContent=local?'排序预览 · 点「保存修改」写入网站':'排序已存为本机草稿 · 点「保存修改」写入网站'
+   }catch{status.textContent='无法缓存排序，请在刷新前保存修改'}
+ }})
  window.studioRefresh=refresh
  bounds.addEventListener('change',refresh)
  detail.addEventListener('close',refresh)
  document.addEventListener('keydown',e=>{
-   if(e.key==='F2'&&!$('#text-editor')?.open){
+   if(e.key==='F2'&&!$('#text-editor')?.open&&!$('#work-sort')?.open){
      e.preventDefault();toggleLayout();if(!panel.hidden)drawer.open=true
    }
  })
@@ -616,7 +628,7 @@
      }
      window.siteDefaults=snapshot;commitCopy(copy);changes={}
      stagedModels.clear()
-     localStorage.removeItem(key)
+     previewStore.removeItem(key)
      out.textContent=local?'已保存到工作版和最新检查版':'已导入，请在新打开的编辑器继续修改'
      window.dispatchEvent(new Event('defaults-saved'))
      if(local&&sync){
@@ -633,6 +645,6 @@
  $('#save-defaults').onclick=()=>saveDefaults(status)
  addEventListener('DOMContentLoaded',()=>{
    refresh()
-   if(local)status.textContent='本地编辑模式 · F2 显示或隐藏面板'
+   if(local)status.textContent='临时预览 · 刷新或关闭页面会放弃未保存的修改'
  })
 })()
