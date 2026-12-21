@@ -684,6 +684,11 @@
      one('contact-copy','复制按钮文字','footer #copy')
      one('contact-note','联系备注','footer small')
      one('contact-github','GitHub 项目链接','#github-project')
+     one('release-title','更新日志标题','#release-notes summary span')
+     host.querySelectorAll('#release-notes dd').forEach((dd,i)=>{
+       const version=dd.previousElementSibling.textContent
+       one('release-'+version,'更新日志 '+version,'#release-notes dd:nth-of-type('+(i+1)+')')
+     })
      one('top','回到顶部','footer>a[href="#home"]')
    }
    prev.forEach(({el})=>el.classList.remove('part-picked'))
