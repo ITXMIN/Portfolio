@@ -1,0 +1,4 @@
+interface:
+  display_name: "个人作品网站维护"
+  short_description: "维护梦里见作品站，检查素材、双端布局、版本差异与 GitHub Pages 发布"
+  default_prompt: "使用 $portfolio-site-maintenance 检查作品站，按需维护本地文件并核对发布版本。"

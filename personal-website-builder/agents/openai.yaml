@@ -1,0 +1,4 @@
+interface:
+  display_name: "个人网站设计与搭建"
+  short_description: "从素材规划到响应式实现，为创作者、摄影师和求职者搭建可维护的个人网站"
+  default_prompt: "使用 $personal-website-builder 根据我的目标和现有素材搭建个人网站，完成桌面与手机预览并给出维护说明。"
