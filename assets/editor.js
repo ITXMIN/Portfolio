@@ -131,7 +131,7 @@ function initPortfolioCopy(){
    }
    window.setProjectText=(id,field,value)=>{
      setMedia(id,field,value)
-     if(field==='title')document.title=value+' · 个人网站'
+     if(field==='title')document.title=value+' · 梦里见'
    }
    window.setProjectModel=(id,value)=>{
      const old=data(id).model

@@ -19,7 +19,46 @@
   disc.className='vinyl'
   disc.setAttribute('aria-label','展开音乐播放器')
   bar.append(disc,controls)
-  let compact=true,timer
+  let compact=true,timer,drag,position,settings,blockClick=false
+  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x))
+  function place(){
+    if(!settings)return
+    const s=settings.musicSize/100
+    const w=document.documentElement.clientWidth,h=innerHeight
+    const point=compact && settings.musicDrag!==false && position
+    const left=point && point.x<.5
+    bar.style.flexDirection=compact&&!left?'row-reverse':'row'
+    bar.style.transformOrigin=left?'left bottom':'right bottom'
+    bar.style.left=bar.style.right='auto'
+    const edge=left?'left':'right'
+    const offset=point?Math.max(6,(left?point.x:1-point.x)*w-25*s):Math.min(settings.musicRight,w*.1)
+    bar.style[edge]=offset+'px'
+    bar.style.maxWidth=Math.min(w*.74,(w-offset-6)/s)+'px'
+    bar.style.bottom=point?'max('+clamp((1-point.y)*h-25*s,6,h-50*s-6)+'px,env(safe-area-inset-bottom))':'max('+settings.musicBottom+'px,env(safe-area-inset-bottom))'
+  }
+  window.resetDiscPosition=()=>{position=null;place()}
+  window.addEventListener('resize',place)
+  disc.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0||settings?.musicDrag===false)return
+    const r=disc.getBoundingClientRect()
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:r.left+r.width/2,cy:r.top+r.height/2}
+    blockClick=false
+    disc.setPointerCapture(e.pointerId)
+  }
+  disc.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if(!drag.moved && Math.hypot(dx,dy)<6)return
+    drag.moved=true
+    expand(false)
+    position={x:clamp((drag.cx+dx)/document.documentElement.clientWidth,0,1),y:clamp((drag.cy+dy)/innerHeight,0,1)}
+    place()
+  }
+  disc.onlostpointercapture=disc.onpointercancel=disc.onpointerup=e=>{
+    if(drag?.id!==e.pointerId)return
+    blockClick=drag.moved
+    drag=null
+  }
   function expand(open){
     clearTimeout(timer)
     bar.classList.toggle('expanded',open||!compact)
@@ -30,11 +69,11 @@
     clearTimeout(timer)
     timer=setTimeout(()=>{if(!bar.matches(':has(:focus-visible)'))expand(false)},550)
   }
-  bar.onpointerenter=e=>{if(e.pointerType==='mouse')expand(true)}
+  bar.onpointerenter=e=>{if(!drag&&e.pointerType==='mouse')expand(true)}
   bar.onpointerleave=e=>{if(e.pointerType==='mouse')collapse()}
   bar.onfocusin=()=>expand(true)
   bar.onfocusout=e=>{if(!bar.contains(e.relatedTarget)&&!bar.matches(':hover'))collapse()}
-  disc.onclick=()=>{if(!bar.classList.contains('expanded'))expand(true)}
+  disc.onclick=e=>{if(blockClick&&e.detail){blockClick=false;e.stopPropagation();return}expand(true)}
   document.addEventListener('pointerdown',e=>{if(!bar.contains(e.target))expand(false)},true)
   bar.addEventListener('click',e=>{
     if(e.pointerType==='touch'||e.pointerType==='pen'){clearTimeout(timer);timer=setTimeout(()=>expand(false),4500)}
@@ -81,8 +120,13 @@
     if(bar.hidden)audio.pause()
     auto=o.musicAuto
     audio.volume=o.musicVolume/100
-    bar.style.right='min('+o.musicRight+'px,10vw)'
-    bar.style.bottom='max('+o.musicBottom+'px,env(safe-area-inset-bottom))'
+    if(settings&&(settings.musicRight!==o.musicRight||settings.musicBottom!==o.musicBottom))position=null
+    settings=o
+    disc.style.touchAction=o.musicDrag===false?'auto':'none'
+    disc.style.cursor=o.musicDrag===false?'pointer':'grab'
+    disc.title=o.musicDrag===false?'展开音乐播放器':'拖动唱片调整位置，轻点展开'
+    place()
+
     bar.style.transform='scale('+o.musicSize/100+')'
   }
 })()

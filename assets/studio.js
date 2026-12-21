@@ -21,7 +21,7 @@
    }
  }
  for(const id of Object.keys(parts)){
-   if(!/^[dm]:site:about/.test(id)||parts[id].text==null)continue
+   if(!/^[dm]:site:(about|title$|line2$|subtitle$)/.test(id)||parts[id].text==null)continue
    const other=(id.startsWith('d:')?'m:':'d:')+id.slice(2)
    if(parts[other]?.text==null)parts[other]={...parts[other],text:parts[id].text}
  }
@@ -391,7 +391,7 @@
    if(!nodes.has(selected))return
    parts[selected]={...state(selected),...delta}
    changes[selected]=parts[selected]
-   if('text' in delta&&(selected.includes(':contact-')||selected.includes(':site:about'))){
+   if('text' in delta&&(selected.includes(':contact-')||/:site:(about|title$|line2$|subtitle$)/.test(selected))){
      const other=(selected.startsWith('d:')?'m:':'d:')+selected.slice(2)
      changes[other]=parts[other]={...state(other),text:delta.text}
    }

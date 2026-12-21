@@ -42,6 +42,12 @@
   drawer.after(music)
   field('musicEnabled','显示播放器',true,null,music)
   field('musicCollapse','自动收成唱片',true,null,music)
+  field('musicDrag','允许拖动唱片',true,null,music)
+  const resetDisc=document.createElement('button')
+  resetDisc.type='button'
+  resetDisc.textContent='重置唱片位置'
+  resetDisc.onclick=()=>window.resetDiscPosition?.()
+  music.append(resetDisc)
   field('musicAuto','首次互动播放',true,null,music)
   field('musicVolume','音乐音量',22,[0,100,1],music)
   field('musicSize','播放器大小',100,[75,120,1],music)
