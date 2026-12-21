@@ -18,7 +18,7 @@ nav .links{position:absolute;left:50%;transform:translateX(-50%);white-space:now
 
 main,footer{width:min(84%,1200px);margin:auto}#works,#about{padding:100px 0}.line{flex-wrap:wrap;gap:24px}h2{font:bold clamp(36px,4vw,66px)/1 Arial;letter-spacing:-.065em}h2 i{color:#85bb00;font-style:normal;font-size:.75em}.line p{margin-top:10px;color:#606768;letter-spacing:2px}.tabs{gap:6px;flex-wrap:wrap}.tabs button{background:#f3f5f4;font-size:14px}.tabs .active{background:var(--lime)}
 
-#about{border-top:1px solid #ddd}#about p{line-height:2;font-size:17px;letter-spacing:0}footer{border-top:1px solid #ddd;padding:34px 0 60px;flex-wrap:wrap}footer a{font-size:18px}
+#about{border-top:1px solid #ddd}#about p{line-height:2;font-size:17px;letter-spacing:0}footer{border-top:1px solid #ddd;padding:34px 0 60px;flex-wrap:wrap}footer a{font-size:18px}#github-project{display:inline-flex;align-items:center;gap:8px;overflow-wrap:anywhere}#github-project:hover{text-decoration:underline;text-underline-offset:4px}
 dialog{padding:32px;border:0;border-radius:25px;color:inherit;width:min(92%,480px);max-height:92svh}dialog::backdrop{background:#0d172180;backdrop-filter:blur(10px)}body:has(dialog[open]){overflow:hidden}.close{position:absolute;right:18px;top:18px;background:white;width:34px;height:34px;border-radius:50%;font-size:24px;z-index:2}dialog p{margin:14px 0;line-height:1.7;color:#56605f}dialog h3{font-size:24px;margin:0}#art{aspect-ratio:1;position:relative;overflow:hidden;isolation:isolate}.info{padding:22px}.info button{font-size:14px}small{color:#667}
 @media(min-width:851px) and (orientation:landscape){#home{height:100vh;min-height:max(680px,100vh)}.deck{bottom:4vh}}
 @media(max-width:850px){.tabs button{padding:0 13px}.links{gap:20px}#home{min-height:640px}.deck{width:92%}.intro{left:7%}#bg,.film{object-position:71% center}}
@@ -109,7 +109,7 @@ main,footer{width:90%}#works,#about{padding:60px 0}.tabs{gap:4px}.tabs button{fo
 <link rel="stylesheet" href="assets/features.css">
 <link rel="stylesheet" href="assets/hero.css?v=104a">
 <link rel="stylesheet" href="assets/motion.css">
-<link rel="stylesheet" href="assets/studio.css">
+<link rel="stylesheet" href="assets/studio.css?v=104v">
 <link rel="stylesheet" href="assets/work-sort.css">
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/palette.svg">
 <script>
@@ -134,17 +134,17 @@ const previewStore=(()=>{
  }
 })()
 </script>
-<script src="assets/defaults.js?v=104m"></script><script defer src="assets/layout.js?v=104m"></script><script defer src="assets/specular.js"></script>
+<script src="assets/defaults.js?v=104u"></script><script defer src="assets/layout.js?v=104m"></script><script defer src="assets/specular.js"></script>
 <script defer src="assets/motion.js"></script>
 <script defer src="assets/ghost-fibers.js"></script>
 <script src="assets/about-image.js"></script>
-<script defer src="assets/music-list.js"></script>
-<script defer src="assets/music.js?v=104b"></script>
+<script defer src="assets/music-list.js?v=105"></script>
+<script defer src="assets/music.js?v=105"></script>
 <script defer src="assets/works-effects.js?v=104m"></script>
 <script defer src="assets/gradient-ascii.js"></script>
 <script defer src="assets/opening-settings.js?v=104m"></script>
 <script defer src="assets/light-tunnel.js"></script>
-<style>html:not(.has-contact):not(:has(#layout-panel:not([hidden]))) :is(nav .contact,#contact>div,#contact>strong){display:none!important}</style><meta name="version" content="v1.0.4"><body>
+<style>html:not(.has-contact):not(:has(#layout-panel:not([hidden]))) :is(nav .contact,#contact>div,#contact>strong){display:none!important}</style><meta name="version" content="v1.0.5"><body>
 <div id="opening" aria-hidden="true"><div></div><canvas></canvas></div>
 <section id="home"><img id="bg" src="assets/web/sky.webp" alt=""><video preload="auto" id="film" class="film" muted playsinline hidden></video><video class="film" preload="auto" muted playsinline hidden></video>
 <nav><a href="#home" class="brand" aria-label="返回首页"><svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M16 2C8 2 1 8 1 17s7 13 14 13c5 0 6-4 4-7-1.4-2.6.3-4 3-4h3c4 0 6-2 6-5C31 7 24 2 16 2Z"/><g fill="var(--lime)"><circle cx="7" cy="16" r="2.3"/><circle cx="11" cy="9.5" r="2.3"/><circle cx="18.5" cy="7.8" r="2.3"/><circle cx="25" cy="12" r="2.3"/><circle cx="12" cy="23" r="3"/></g></svg></a><div class="links"><a href="#home">首页</a><a href="#works">作品分类</a><a href="#games">游戏</a><a href="#about">关于我</a></div><div class="controls">
@@ -188,7 +188,7 @@ const previewStore=(()=>{
   </div>
  </div>
 </section></main>
-<footer id="contact"><strong>联系我</strong><div><a href="mailto:hello@example.com">hello@example.com</a> <button id="copy">复制</button><br><small>原型示例邮箱</small></div><a href="#home">回到顶部</a></footer>
+<footer id="contact"><strong>联系我</strong><div><a href="mailto:hello@example.com">hello@example.com</a> <button id="copy">复制</button><br><small>原型示例邮箱</small></div><a id="github-project" href="https://github.com/ITXMIN/Portfolio" target="_blank" rel="noopener noreferrer">GitHub · ITXMIN/Portfolio</a><a href="#home">回到顶部</a></footer>
 </div>
 <dialog id="prefs"><button class="close" aria-label="关闭">×</button><h3>首屏背景</h3><p>选择本地图片或视频，仅在当前页面预览。刷新后恢复默认背景。</p><input type="file" id="file" accept="image/*,video/*"><p id="status"></p><button class="contact" id="reset">恢复默认背景</button></dialog>
 <dialog id="detail" aria-labelledby="name">
@@ -206,7 +206,7 @@ const previewStore=(()=>{
 <div class="case-foot"><div class="index"><strong id="counter"></strong><small id="total"></small></div>
 <div class="case-actions"><button id="prev">上一项目</button><button id="next">下一项目</button></div></div>
 </article></dialog>
-<script src="assets/reel.js?v=104m"></script><script src="assets/gallery.js"></script><script src="assets/catalog.js"></script><script src="assets/copy.js"></script><script src="assets/features.js"></script><script src="assets/editor.js?v=104m"></script><script src="assets/games-list.js"></script><script defer src="assets/games.js"></script><script defer src="assets/work-sort.js?v=104m"></script><script defer src="assets/studio.js?v=104m"></script>
+<script src="assets/reel.js?v=104m"></script><script src="assets/gallery.js"></script><script src="assets/catalog.js"></script><script src="assets/copy.js"></script><script src="assets/features.js"></script><script src="assets/editor.js?v=104w"></script><script src="assets/games-list.js"></script><script defer src="assets/games.js"></script><script defer src="assets/work-sort.js?v=104m"></script><script defer src="assets/studio.js?v=104w"></script>
 <script>
 const $=s=>document.querySelector(s),categories=['产品渲染','IP 人物','摄影','实验','动态设计','全部']
 const projects=[

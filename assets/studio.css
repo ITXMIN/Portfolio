@@ -35,7 +35,7 @@ model-viewer,.model-load {width:100%;height:clamp(280px,55vh,620px);background:#
 .sentinel-viewer header {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .sentinel-viewer header h3 {margin:0;font-size:18px}
 .sentinel-viewer header span,.sentinel-viewer small {font-size:12px;color:#59676e}
-.sentinel-viewer .model-stage>* {display:block;height:clamp(320px,60svh,640px);background:radial-gradient(ellipse at 50% 100%,#849eaa,transparent 82%),var(--model-bg,#203249);color:white}
+.sentinel-viewer .model-stage>:not(.light-tools) {display:block;height:clamp(320px,60svh,640px);background:radial-gradient(ellipse at 50% 100%,#849eaa,transparent 82%),var(--model-bg,#203249);color:white}
 #layout-panel #model-fields label {grid-template-columns:65px 1fr 42px}
 #model-fields input[type=checkbox] {justify-self:start}
 .sentinel-viewer small {display:block;margin-top:10px;text-align:right}
@@ -235,3 +235,21 @@ model-viewer,.model-load {width:100%;height:clamp(280px,55vh,620px);background:#
  .mq-goods .mq-row{display:grid;gap:12px}
  #feature .mq-head .eyebrow{letter-spacing:.06em}
 }
+
+/* Lighting controls stay outside the camera gesture surface. */
+.sentinel-viewer .model-stage{position:relative}
+#project-media .model-stage>.light-tools{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:min(620px,96%);display:flex;flex-direction:column-reverse;align-items:center;gap:6px;pointer-events:none;color:white;font:13px/1.5 system-ui;letter-spacing:normal;z-index:2}
+.light-tools .light-sheet,.light-tools button.light-toggle{pointer-events:auto;background:#162029f5;border:1px solid #ffffff30;box-shadow:0 4px 20px #0003;border-radius:16px}
+.light-tools button.light-toggle{padding:6px 16px}
+.light-toggle:before{content:"";display:inline-block;width:7px;height:7px;margin-right:9px;border:solid #c0ff35;border-width:2px 2px 0 0;transform:rotate(-45deg)}
+.light-toggle[aria-expanded=true]:before{transform:translateY(-3px) rotate(135deg)}
+.light-tools .light-sheet:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;box-sizing:border-box;padding:14px;gap:12px 22px;max-height:min(255px,65svh);overflow:auto}
+.light-tools .light-bar{display:flex;align-items:center;gap:8px;grid-column:1/-1}
+.light-tools select{flex:1;min-width:0;background:#293540;color:white;border:1px solid #ffffff30;border-radius:8px;padding:6px;font:inherit}
+.light-tools button{font:inherit;color:inherit;background:#ffffff12;padding:5px 12px;border-radius:8px;cursor:pointer}
+.light-tools button:hover,.light-tools button:focus-visible{color:#c0ff35;background:#ffffff22}
+.light-tools label{display:grid;align-items:center;grid-template-columns:65px minmax(0,1fr) 50px;gap:8px;min-width:0}
+.light-tools input{margin:0;width:100%;min-width:0;accent-color:#c0ff35;cursor:ew-resize;touch-action:pan-y}
+.light-tools output{text-align:right;font-variant-numeric:tabular-nums;color:#c0ff35}
+.light-tools button.light-toggle:hover{background:#364552}
+@media(max-width:760px){.light-tools .light-sheet:not([hidden]){grid-template-columns:1fr;padding:10px;gap:6px}.light-tools input{height:30px}}

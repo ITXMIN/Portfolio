@@ -50,7 +50,9 @@
       <div class="panel-actions"><button id="apply-model">应用地址</button><button id="remove-model">移除模型</button></div>
     </div>
     <div id="model-fields" hidden>
-      <label>灯光预设<select name="lighting"><option value="neutral">中性环境光</option><option value="soft">明亮柔光</option><option value="contrast">高反差</option></select></label>
+      <label>灯光预设<select name="lighting"><option value="umbrella">Studio White Umbrella · 白伞棚灯</option><option value="neutral">中性环境光</option><option value="soft">明亮柔光</option><option value="contrast">高反差</option></select></label>
+      <label>旋转 HDR<input type="range" name="rotationHDR" min="0" max="360" step="1"><output></output></label>
+      <label>光照强度<input type="range" name="intensityHDR" min="0" max="4" step="0.05"><output></output></label>
       <label>曝光<input type="range" name="exposure" min="0.1" max="3" step="0.05"><output></output></label>
       <label>阴影强度<input type="range" name="shadow" min="0" max="2" step="0.05"><output></output></label>
       <label>柔和度<input type="range" name="softness" min="0" max="1" step="0.05"><output></output></label>
@@ -212,11 +214,12 @@
  const modelFields=$('#model-fields')
  const modelButton=$('#choose-model'),modelFile=$('#model-file'),modelPath=$('#model-path'),modelTip=$('#model-tip')
  const presets={
+   umbrella:{exposure:1,shadow:1,softness:1},
    neutral:{exposure:1,shadow:1,softness:1},
    soft:{exposure:1.35,shadow:.45,softness:1},
    contrast:{exposure:.9,shadow:1.45,softness:.25}
  }
- const modelConfig=c=>({spin:true,angle:335,distance:105,backdrop:'#203249',lighting:'neutral',...presets.neutral,...c.modelView})
+ const modelConfig=c=>({spin:true,angle:335,distance:105,backdrop:'#203249',lighting:'umbrella',rotationHDR:70,intensityHDR:1,...presets.umbrella,...c.modelView})
  modelButton.onclick=()=>{
    drawer.open=true
    selected=[...nodes.keys()].find(k=>k.endsWith(':model'))
@@ -256,17 +259,135 @@
    updateModelSource(+detail.dataset.project,value)
  }
  $('#remove-model').onclick=()=>updateModelSource(+detail.dataset.project,'')
- function configureModel(el,c){
-   const view=modelConfig(c)
+ let offlineLight
+ function environment(mv,lighting){
+   mv.dataset.lighting=lighting
+   if(lighting!=='umbrella'){
+     mv.setAttribute('environment-image',lighting==='contrast'?'legacy':'neutral')
+     return
+   }
+   if(location.protocol!=='file:'){
+     mv.setAttribute('environment-image','assets/studio-umbrella.hdr')
+     return
+   }
+   // Direct local previews cannot fetch a sibling HDR over file://.
+   offlineLight??=new Promise((resolve,reject)=>{
+     const script=document.createElement('script')
+     script.src='assets/studio-umbrella.hdr.js'
+     script.onload=()=>{script.remove();resolve(window.umbrellaHDR)}
+     script.onerror=()=>{script.remove();reject(Error('无法读取离线棚灯'))}
+     document.head.append(script)
+   })
+   offlineLight.then(url=>{
+     if(mv.isConnected&&mv.dataset.lighting==='umbrella')mv.setAttribute('environment-image',url)
+   }).catch(error=>{offlineLight=null;console.warn(error)})
+ }
+ // The bundled model-viewer exposes its Three.js scene via a symbol.
+ // Isolate this adapter and guard it when replacing the viewer library.
+ function setLight(mv,v){
+   const symbol=Object.getOwnPropertySymbols(mv).find(k=>k.description==='scene')
+   const scene=mv[symbol]
+   if(!scene?.environmentRotation||!scene.queueRender)return false
+   scene.environmentRotation.y=v.rotationHDR*Math.PI/180
+   scene.environmentIntensity=v.intensityHDR
+   scene.queueRender()
+   return true
+ }
+ const lightNames=['rotationHDR','intensityHDR','exposure','shadow','softness']
+ const units={rotationHDR:'°',intensityHDR:'×',angle:'°',distance:'%'}
+ function lightValue(input){
+   return (input.step==='0.05'?Number(input.value).toFixed(2):input.value)+(units[input.name]||'')
+ }
+ function changeLight(el,delta){
+   const entry=[...nodes].find(([,v])=>v.el===el)
+   if(!entry)return
+   const id=entry[0],view={...modelConfig(state(id)),...el.previewLight,...delta}
+   if(local||!panel.hidden){
+     delete el.previewLight
+     parts[id]=changes[id]={...state(id),modelView:view}
+     const other=(id[0]==='d'?'m':'d')+id.slice(1)
+     const shared=Object.fromEntries([...lightNames,'lighting'].map(k=>[k,view[k]]))
+     parts[other]=changes[other]={...state(other),modelView:{...state(other).modelView,...shared}}
+     try{previewStore.setItem(key,JSON.stringify(changes))}catch{}
+     status.textContent=local?'灯光预览 · 点「保存修改」写入网站':'灯光预览 · 尚未写入网站'
+   }else{
+     el.previewLight={...el.previewLight,...delta}
+   }
+   configureModel(el,state(id),true)
+   if(selected===id)modelInputs(state(id))
+ }
+ function lightTools(el,view){
+   let box=el.querySelector('.light-tools')
+   if(!box){
+     box=document.createElement('div')
+     box.className='light-tools'
+     box.innerHTML='<button type="button" class="light-toggle" aria-expanded="false">灯光调节</button><div class="light-sheet" hidden><div class="light-bar"><button type="button">复位</button></div></div>'
+     const [toggle,reset]=box.querySelectorAll('button')
+     const sheet=box.querySelector('.light-sheet')
+     const select=modelFields.querySelector('select[name=lighting]').cloneNode(true)
+     select.setAttribute('aria-label','灯光预设')
+     select.onchange=()=>changeLight(el,{lighting:select.value,...presets[select.value]})
+     reset.before(select)
+     for(const name of lightNames){
+       const label=modelFields.querySelector('[name="'+name+'"]').parentElement.cloneNode(true)
+       const input=label.querySelector('input')
+       input.oninput=()=>changeLight(el,{[name]:input.valueAsNumber})
+       sheet.append(label)
+     }
+     toggle.onclick=()=>{
+       sheet.hidden=!sheet.hidden
+       toggle.setAttribute('aria-expanded',String(!sheet.hidden))
+       toggle.textContent=sheet.hidden?'灯光调节':'收起灯光'
+       updateSpin(el)
+     }
+     box.onkeydown=e=>{
+       if(e.key==='Escape'&&!sheet.hidden){e.stopPropagation();toggle.click();toggle.focus()}
+     }
+     reset.onclick=()=>changeLight(el,{rotationHDR:70,intensityHDR:1,...presets[modelConfigFor(el).lighting]})
+     el.querySelector('.model-stage').append(box)
+   }
+   box.querySelector('select').value=view.lighting
+   for(const input of box.querySelectorAll('input')){
+     input.value=view[input.name]
+     input.nextElementSibling.value=lightValue(input)
+   }
+   return box
+ }
+ function modelConfigFor(el){
+   const entry=[...nodes].find(([,v])=>v.el===el)
+   return {...modelConfig(state(entry?.[0])),...el.previewLight}
+ }
+ function updateSpin(el){
+   const open=el.querySelector('.light-toggle')?.getAttribute('aria-expanded')==='true'
+   const editing=nodes.get(selected)?.el===el&&modelFields.contains(document.activeElement)&&document.activeElement.name!=='spin'
+   el.querySelector('model-viewer')?.toggleAttribute('auto-rotate',!open&&!editing&&modelConfigFor(el).spin&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+ }
+ for(const event of ['focusin','focusout'])modelFields.addEventListener(event,()=>{
+   const el=nodes.get(selected)?.el
+   if(el)queueMicrotask(()=>updateSpin(el))
+ })
+ function configureModel(el,c,lightOnly=false){
+   const view={...modelConfig(c),...el.previewLight}
+   const box=lightTools(el,view)
    el.style.setProperty('--model-bg',view.backdrop)
    const mv=el.querySelector('model-viewer')
    if(!mv)return
-   mv.setAttribute('environment-image',view.lighting==='contrast'?'legacy':'neutral')
+   if(!mv.lightBound){
+     mv.lightBound=true
+     const refreshLight=()=>setLight(mv,modelConfigFor(el))
+     mv.addEventListener('environment-change',refreshLight)
+     mv.addEventListener('load',refreshLight)
+   }
+   const supported=setLight(mv,view)
+   for(const input of box.querySelectorAll('[name=rotationHDR],[name=intensityHDR]'))input.disabled=!supported
+   if(mv.dataset.lighting!==view.lighting)environment(mv,view.lighting)
    mv.setAttribute('exposure',view.exposure)
    mv.setAttribute('shadow-intensity',view.shadow)
    mv.setAttribute('shadow-softness',view.softness)
-   mv.toggleAttribute('auto-rotate',view.spin&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
-   mv.setAttribute('camera-orbit',view.angle+'deg 75deg '+view.distance+'%')
+   updateSpin(el)
+   if(lightOnly)return
+   const orbit=view.angle+'deg 75deg '+view.distance+'%'
+   if(mv.getAttribute('camera-orbit')!==orbit)mv.setAttribute('camera-orbit',orbit)
  }
  window.applyModelView=el=>{
    for(const [id,item] of nodes)if(item.el===el&&el.matches('.sentinel-viewer'))configureModel(el,state(id))
@@ -276,13 +397,19 @@
    for(const input of modelFields.querySelectorAll('input,select')){
      if(input.type==='checkbox')input.checked=view.spin
      else input.value=view[input.name]
-     if(input.type==='range')input.nextElementSibling.value=input.value+({angle:'°',distance:'%'}[input.name]||'')
+     if(input.type==='range')input.nextElementSibling.value=lightValue(input)
    }
  }
  modelFields.oninput=e=>{
    const input=e.target
    const value=input.type==='checkbox'?input.checked:input.type==='range'?input.valueAsNumber:input.value
    const preset=input.name==='lighting'?presets[value]:{}
+   if(input.name==='lighting'||lightNames.includes(input.name)){
+     const el=nodes.get(selected).el
+     delete el.previewLight
+     changeLight(el,{...preset,[input.name]:value})
+     return
+   }
    change({modelView:{...modelConfig(state(selected)),...preset,[input.name]:value}})
    modelInputs(state(selected))
  }
@@ -447,7 +574,7 @@
    else drawer.open=true
  }
  function pickTarget(e){
-   if(!picking()||e.altKey||panel.contains(e.target))return
+   if(!picking()||e.altKey||panel.contains(e.target)||e.target.closest('.light-tools'))return
    for(const el of e.composedPath()){
      for(const [id,item] of nodes)if(item.el===el)return id
      if(el===document.body)break
@@ -556,7 +683,8 @@
      one('contact-email','联系邮箱','footer a[href^="mailto:"]')
      one('contact-copy','复制按钮文字','footer #copy')
      one('contact-note','联系备注','footer small')
-     one('top','回到顶部','footer>a')
+     one('contact-github','GitHub 项目链接','#github-project')
+     one('top','回到顶部','footer>a[href="#home"]')
    }
    prev.forEach(({el})=>el.classList.remove('part-picked'))
    if(!nodes.has(selected))selected=nodes.keys().next().value

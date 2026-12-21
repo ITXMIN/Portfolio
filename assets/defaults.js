@@ -138,7 +138,7 @@ window.siteDefaults = {
         "angle": 335,
         "distance": 105,
         "backdrop": "#203249",
-        "lighting": "neutral",
+        "lighting": "umbrella",
         "exposure": 1,
         "shadow": 1,
         "softness": 1
@@ -186,7 +186,7 @@ window.siteDefaults = {
         "angle": 335,
         "distance": 105,
         "backdrop": "#203249",
-        "lighting": "neutral",
+        "lighting": "umbrella",
         "exposure": 1,
         "shadow": 1,
         "softness": 1

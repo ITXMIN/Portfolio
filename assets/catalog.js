@@ -84,7 +84,7 @@ window.portfolioCatalog = [
       "assets/library/fc243185bd637f1020ba20c1-2048.webp"
     ],
     "bili": "",
-    "model": "",
+    "model": "assets/library/1d1391cca28aafa433a2562d.glb",
     "localVideo": "assets/library/572fb2f723325af54042acbf.mp4",
     "labels": [
       "01.effectsResult",

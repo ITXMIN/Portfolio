@@ -288,7 +288,27 @@ function addProjectMedia(id){
    wrap.classList.add('sentinel-viewer')
    wrap.insertAdjacentHTML('afterbegin','<header><h3>3D 模型</h3><span>拖动旋转 · 滚轮或双指缩放</span></header>')
    if(sentinel){
-     wrap.insertAdjacentHTML('beforeend','<small><a href="https://sketchfab.com/3d-models/cloud-sentinel-de46d2705b8d4c36b33247d7c2a6b306" target="_blank" rel="noopener">Cloud Sentinel</a> · <a href="https://sketchfab.com/Crysis007-94" target="_blank" rel="noopener">Osho</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a></small>')
+     wrap.insertAdjacentHTML('beforeend','<small><a href="https://sketchfab.com/3d-models/cloud-sentinel-de46d2705b8d4c36b33247d7c2a6b306" target="_blank" rel="noopener">Cloud Sentinel</a> · <a href="https://sketchfab.com/Crysis007-94" target="_blank" rel="noopener">Osho</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a> · 网页版调整主体光照</small>')
+   }
+   // Adapt only the robot body in memory. Keep ink and translucent smoke unlit.
+   async function litSentinel(url){
+     const response=await fetch(url)
+     if(!response.ok)throw Error('模型读取失败')
+     const file=await response.blob()
+     const header=await file.slice(0,20).arrayBuffer()
+     const fields=new DataView(header)
+     const end=20+fields.getUint32(12,true)
+     const gltf=JSON.parse(await file.slice(20,end).text())
+     const body=gltf.materials.find(m=>m.name==='material')
+     if(!body?.extensions?.KHR_materials_unlit)return url
+     delete body.extensions.KHR_materials_unlit
+     body.extensions.KHR_materials_emissive_strength.emissiveStrength=1
+     body.pbrMetallicRoughness.roughnessFactor=0.55
+     const json=new TextEncoder().encode(JSON.stringify(gltf))
+     const pad=' '.repeat((4-json.length%4)%4)
+     fields.setUint32(12,json.length+pad.length,true)
+     fields.setUint32(8,file.size-end+20+json.length+pad.length,true)
+     return URL.createObjectURL(new Blob([header,json,pad,file.slice(end)],{type:'model/gltf-binary'}))
    }
    load.onclick=async()=>{
      load.disabled=true;load.textContent='正在加载模型…'
@@ -325,6 +345,13 @@ function addProjectMedia(id){
          mv.dataset.local=src
        }
        if(!stage.isConnected){if(mv.dataset.local)URL.revokeObjectURL(src);return}
+       if(sentinel){
+         const lit=await litSentinel(src)
+         if(lit!==src){
+           if(mv.dataset.local)URL.revokeObjectURL(src)
+           mv.dataset.local=src=lit
+         }
+       }
        mv.addEventListener('error',()=>{
          if(mv.dataset.local)URL.revokeObjectURL(src)
          load.disabled=false;load.textContent='模型加载失败，点击重试';stage.replaceChildren(load)

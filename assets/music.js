@@ -82,7 +82,8 @@
   function mount(){(detail.open?detail:document.body).append(bar)}
   mount()
   new MutationObserver(mount).observe(detail,{attributes:true,attributeFilter:['open']})
-  let index=0,started=false,auto=false
+  const preferred=tracks.findIndex(file=>file.startsWith('816_sonata_no_14_in_c_sharp_minor_moonlight_op_27_no_2_-_iii_presto-'))
+  let index=Math.max(0,preferred),started=false,auto=false
   function render(){
     bar.classList.toggle('playing',!audio.paused)
     toggle.innerHTML=audio.paused?play:pause
@@ -97,7 +98,7 @@
   }
   function choose(step){
     index=(index+tracks.length+step)%tracks.length
-    const name=tracks[index].replace(/\.[^.]+$/,'')
+    const name=index===preferred?'贝多芬 - 月光奏鸣曲 · 第三乐章':tracks[index].replace(/\.[^.]+$/,'')
     title.title=name
     title.textContent=name.split(' - ').pop()
     audio.src='Portfolio/音乐/'+encodeURIComponent(tracks[index])
