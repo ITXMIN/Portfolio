@@ -41,7 +41,7 @@ async function writeStagedModels(folder,copy){
 function initPortfolioCopy(){
  const key='mika.copy.v1', fields=['title','en','note','story','bili','model']
  const source=projects.map(([title,,note],id)=>({
-   title,note,bili:features.get(id)?.bili||'',model:features.get(id)?.model||'',en:features.get(id)?.en??caseData[id]?.[0]??'',story:features.get(id)?.story??stories[id]??''
+   title,note,modelSource:features.get(id)?.modelSource,bili:features.get(id)?.bili||'',model:features.get(id)?.model||'',en:features.get(id)?.en??caseData[id]?.[0]??'',story:features.get(id)?.story??stories[id]??''
  }))
  let drafts={}, published=window.siteDefaults.copy||window.portfolioCopy||{}
  try{drafts=JSON.parse(previewStore.getItem(key))||{}}catch{}
@@ -289,6 +289,17 @@ function addProjectMedia(id){
    wrap.insertAdjacentHTML('afterbegin','<header><h3>3D 模型</h3><span>拖动旋转 · 滚轮或双指缩放</span></header>')
    if(sentinel){
      wrap.insertAdjacentHTML('beforeend','<small><a href="https://sketchfab.com/3d-models/cloud-sentinel-de46d2705b8d4c36b33247d7c2a6b306" target="_blank" rel="noopener">Cloud Sentinel</a> · <a href="https://sketchfab.com/Crysis007-94" target="_blank" rel="noopener">Osho</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a> · 网页版调整主体光照</small>')
+   }
+   if(work.modelSource?.startsWith('https://sketchfab.com/3d-models/')){
+     const credit=document.createElement('small')
+     const link=document.createElement('a')
+     link.href=work.modelSource
+     link.target='_blank'
+     link.rel='noopener noreferrer'
+     link.textContent=work.modelSource.endsWith('c9737a95ef1e4e72a85d87914544cee9')?'Bunny Robot · Sketchfab 原模型':'Sketchfab 原模型'
+     credit.append(link)
+     if(work.modelSource.endsWith('c9737a95ef1e4e72a85d87914544cee9'))credit.append(' · 动画改编与 GLB 导出测试')
+     wrap.append(credit)
    }
    // Adapt only the robot body in memory. Keep ink and translucent smoke unlit.
    async function litSentinel(url){

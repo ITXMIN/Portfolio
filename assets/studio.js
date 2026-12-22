@@ -56,6 +56,9 @@
       <label>曝光<input type="range" name="exposure" min="0.1" max="3" step="0.05"><output></output></label>
       <label>阴影强度<input type="range" name="shadow" min="0" max="2" step="0.05"><output></output></label>
       <label>柔和度<input type="range" name="softness" min="0" max="1" step="0.05"><output></output></label>
+      <label hidden id="clip-setting">播放动画<input type="checkbox" name="playClip"></label>
+      <label hidden id="timeline-setting">显示时间线<input type="checkbox" name="showTimeline"></label>
+      <label hidden id="clip-choice">动画片段<select name="clip"></select></label>
       <label>自动旋转<input type="checkbox" name="spin"></label>
       <label>初始角度<input type="range" name="angle" min="0" max="359"><output></output></label>
       <label>镜头距离<input type="range" name="distance" min="65" max="120"><output></output></label>
@@ -219,7 +222,14 @@
    soft:{exposure:1.35,shadow:.45,softness:1},
    contrast:{exposure:.9,shadow:1.45,softness:.25}
  }
- const modelConfig=c=>({spin:true,angle:335,distance:105,backdrop:'#203249',lighting:'umbrella',rotationHDR:70,intensityHDR:1,...presets.umbrella,...c.modelView})
+ const hdrZero=70
+ function modelConfig(c){
+   const v={spin:true,angle:335,distance:105,backdrop:'#203249',lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
+   // Older saved angles were absolute, including explicit 0°.
+   if(c.modelView?.rotationHDR!=null&&!v.relativeHDR)v.rotationHDR=(v.rotationHDR-hdrZero+360)%360
+   v.relativeHDR=true
+   return v
+ }
  modelButton.onclick=()=>{
    drawer.open=true
    selected=[...nodes.keys()].find(k=>k.endsWith(':model'))
@@ -288,7 +298,7 @@
    const symbol=Object.getOwnPropertySymbols(mv).find(k=>k.description==='scene')
    const scene=mv[symbol]
    if(!scene?.environmentRotation||!scene.queueRender)return false
-   scene.environmentRotation.y=v.rotationHDR*Math.PI/180
+   scene.environmentRotation.y=((v.rotationHDR+hdrZero)%360)*Math.PI/180
    scene.environmentIntensity=v.intensityHDR
    scene.queueRender()
    return true
@@ -306,7 +316,7 @@
      delete el.previewLight
      parts[id]=changes[id]={...state(id),modelView:view}
      const other=(id[0]==='d'?'m':'d')+id.slice(1)
-     const shared=Object.fromEntries([...lightNames,'lighting'].map(k=>[k,view[k]]))
+     const shared=Object.fromEntries([...lightNames,'relativeHDR','lighting','backdrop','playClip','showTimeline','clip'].map(k=>[k,view[k]]))
      parts[other]=changes[other]={...state(other),modelView:{...state(other).modelView,...shared}}
      try{previewStore.setItem(key,JSON.stringify(changes))}catch{}
      status.textContent=local?'灯光预览 · 点「保存修改」写入网站':'灯光预览 · 尚未写入网站'
@@ -316,14 +326,127 @@
    configureModel(el,state(id),true)
    if(selected===id)modelInputs(state(id))
  }
+ function bindTimeline(mv){
+   const bar=document.createElement('div')
+   bar.className='clip-time'
+   bar.innerHTML='<span></span><input type="range" min="0" max="10000" step="1" aria-label="动画时间线"><span></span>'
+   mv.after(bar)
+   const [now,slider,total]=bar.children
+   let frame=0,dragging=false,resume=false
+   function clock(t){
+     const cs=Math.round(t*100)
+     return Math.floor(cs/6000)+':'+String(Math.floor(cs/100)%60).padStart(2,'0')+'.'+String(cs%100).padStart(2,'0')
+   }
+   function draw(){
+     cancelAnimationFrame(frame)
+     if(!bar.isConnected||bar.hidden)return
+     const duration=mv.duration||0
+     const time=mv.currentTime||0
+     slider.disabled=!duration
+     if(!dragging)slider.value=duration?time/duration*10000:0
+     const label=clock(time),end=clock(duration)
+     if(now.textContent!==label){
+       now.textContent=label
+       slider.setAttribute('aria-valuetext',label+' / '+end)
+     }
+     if(total.textContent!==end)total.textContent=end
+     if(!mv.paused&&!dragging&&mv.modelIsVisible!==false)frame=requestAnimationFrame(draw)
+   }
+   slider.onpointerdown=e=>{
+     if(!e.isPrimary||e.button!==0)return
+     dragging=true
+     resume=!mv.paused
+     slider.setPointerCapture(e.pointerId)
+     mv.pause()
+   }
+   slider.oninput=()=>{
+     mv.currentTime=slider.valueAsNumber/10000*mv.duration
+     draw()
+   }
+   slider.onlostpointercapture=()=>{
+     if(!dragging)return
+     dragging=false
+     if(resume)mv.play()
+     draw()
+   }
+   for(const event of ['play','pause','model-visibility'])mv.addEventListener(event,draw)
+   return visible=>{bar.hidden=!visible;draw()}
+ }
+ function syncClips(el,view){
+   const mv=el.querySelector('model-viewer')
+   const clips=mv?.availableAnimations||[]
+   const box=el.querySelector('.light-tools')
+   if(!box)return
+   const play=el.querySelector('.clip-play')
+   play.hidden=!clips.length
+   const active=view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches
+   const name=clips.includes(view.clip)?view.clip:clips[0]
+   const fill=select=>{
+     if(select.dataset.names!==JSON.stringify(clips)){
+       select.replaceChildren(...clips.map(n=>new Option(n,n)))
+       select.dataset.names=JSON.stringify(clips)
+     }
+     select.value=name||''
+   }
+   const list=el.querySelector('.clip-list')
+   list.parentElement.hidden=clips.length<2
+   list.title=name||''
+   fill(list)
+   if(nodes.get(selected)?.el===el){
+     $('#clip-setting').hidden=!clips.length
+     $('#timeline-setting').hidden=!clips.length
+     $('#clip-choice').hidden=clips.length<2
+     fill(modelFields.querySelector('[name=clip]'))
+   }
+   if(!clips.length)return
+   if(mv.animationName!==name){
+     mv.animationName=name
+     mv.currentTime=0
+   }
+   if(active&&mv.paused)mv.play()
+   if(!active&&!mv.paused)mv.pause()
+   mv.refreshTimeline??=bindTimeline(mv)
+   mv.refreshTimeline(view.showTimeline!==false)
+   const destination=view.showTimeline===false?box.querySelector('.viewer-rail'):el.querySelector('.clip-time')
+   if(play.parentElement!==destination){
+     if(view.showTimeline===false)destination.querySelector('.bg-picker').before(play,list.parentElement)
+     else destination.prepend(play,list.parentElement)
+   }
+   const action=active?'暂停':'播放'
+   play.title=action+'动画'
+   play.setAttribute('aria-label',play.title)
+   play.dataset.playing=String(active)
+   play.textContent=view.showTimeline===false?action:''
+   play.onclick=()=>changeLight(el,{playClip:mv.paused})
+   list.onchange=()=>changeLight(el,{clip:list.value,playClip:true})
+ }
  function lightTools(el,view){
    let box=el.querySelector('.light-tools')
    if(!box){
      box=document.createElement('div')
      box.className='light-tools'
-     box.innerHTML='<button type="button" class="light-toggle" aria-expanded="false">灯光调节</button><div class="light-sheet" hidden><div class="light-bar"><button type="button">复位</button></div></div>'
+     box.innerHTML='<button type="button" class="light-toggle" aria-expanded="false">灯光</button><div class="light-sheet" hidden><div class="light-bar"><button type="button">复位</button></div></div>'
      const [toggle,reset]=box.querySelectorAll('button')
      const sheet=box.querySelector('.light-sheet')
+     const stage=el.querySelector('.model-stage')
+     const rail=document.createElement('div')
+     rail.className='viewer-rail'
+     rail.innerHTML='<button type="button" class="expand-view">全屏</button><button type="button" aria-label="放大">＋</button><button type="button" aria-label="缩小">−</button><button type="button" class="clip-play" hidden></button><label class="bg-picker">背景<input type="color" name="backdrop" aria-label="模型背景色"></label>'
+     const [full,plus,minus]=rail.querySelectorAll('button')
+     plus.onclick=()=>stage.querySelector('model-viewer')?.zoom(2)
+     minus.onclick=()=>stage.querySelector('model-viewer')?.zoom(-2)
+     rail.querySelector('input').oninput=e=>changeLight(el,{backdrop:e.target.value})
+     const fullLabel=()=>full.textContent=document.fullscreenElement===stage||stage.classList.contains('screen-fit')?'退出':'全屏'
+     stage.onfullscreenchange=fullLabel
+     full.onclick=async()=>{
+       if(document.fullscreenElement===stage)return document.exitFullscreen()
+       if(stage.classList.contains('screen-fit'))stage.classList.remove('screen-fit')
+       else try{await stage.requestFullscreen()}catch{stage.classList.add('screen-fit')}
+       fullLabel()
+     }
+     rail.append(toggle)
+     box.prepend(rail)
+     rail.querySelector('.clip-play').insertAdjacentHTML('afterend','<label class="clip-picker" hidden>动作<select class="clip-list" aria-label="动画片段"></select></label>')
      const select=modelFields.querySelector('select[name=lighting]').cloneNode(true)
      select.setAttribute('aria-label','灯光预设')
      select.onchange=()=>changeLight(el,{lighting:select.value,...presets[select.value]})
@@ -337,17 +460,18 @@
      toggle.onclick=()=>{
        sheet.hidden=!sheet.hidden
        toggle.setAttribute('aria-expanded',String(!sheet.hidden))
-       toggle.textContent=sheet.hidden?'灯光调节':'收起灯光'
+       toggle.textContent=sheet.hidden?'灯光':'收起'
        updateSpin(el)
      }
      box.onkeydown=e=>{
        if(e.key==='Escape'&&!sheet.hidden){e.stopPropagation();toggle.click();toggle.focus()}
      }
-     reset.onclick=()=>changeLight(el,{rotationHDR:70,intensityHDR:1,...presets[modelConfigFor(el).lighting]})
+     reset.onclick=()=>changeLight(el,{rotationHDR:0,intensityHDR:1,...presets[modelConfigFor(el).lighting]})
      el.querySelector('.model-stage').append(box)
    }
-   box.querySelector('select').value=view.lighting
-   for(const input of box.querySelectorAll('input')){
+   box.querySelector('[name=lighting]').value=view.lighting
+   box.querySelector('[name=backdrop]').value=view.backdrop
+   for(const input of box.querySelectorAll('.light-sheet input')){
      input.value=view[input.name]
      input.nextElementSibling.value=lightValue(input)
    }
@@ -360,7 +484,9 @@
  function updateSpin(el){
    const open=el.querySelector('.light-toggle')?.getAttribute('aria-expanded')==='true'
    const editing=nodes.get(selected)?.el===el&&modelFields.contains(document.activeElement)&&document.activeElement.name!=='spin'
-   el.querySelector('model-viewer')?.toggleAttribute('auto-rotate',!open&&!editing&&modelConfigFor(el).spin&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
+   const mv=el.querySelector('model-viewer')
+   const frozen=mv?.availableAnimations?.length&&mv.paused
+   mv?.toggleAttribute('auto-rotate',!frozen&&!open&&!editing&&modelConfigFor(el).spin&&!matchMedia('(prefers-reduced-motion:reduce)').matches)
  }
  for(const event of ['focusin','focusout'])modelFields.addEventListener(event,()=>{
    const el=nodes.get(selected)?.el
@@ -376,8 +502,10 @@
      mv.lightBound=true
      const refreshLight=()=>setLight(mv,modelConfigFor(el))
      mv.addEventListener('environment-change',refreshLight)
-     mv.addEventListener('load',refreshLight)
+     for(const event of ['play','pause'])mv.addEventListener(event,()=>updateSpin(el))
+     mv.addEventListener('load',()=>{refreshLight();syncClips(el,modelConfigFor(el));updateSpin(el)})
    }
+   syncClips(el,view)
    const supported=setLight(mv,view)
    for(const input of box.querySelectorAll('[name=rotationHDR],[name=intensityHDR]'))input.disabled=!supported
    if(mv.dataset.lighting!==view.lighting)environment(mv,view.lighting)
@@ -393,10 +521,12 @@
    for(const [id,item] of nodes)if(item.el===el&&el.matches('.sentinel-viewer'))configureModel(el,state(id))
  }
  function modelInputs(c){
-   const view=modelConfig(c)
+   const current=nodes.get(selected)?.el
+   const view={...modelConfig(c),...current?.previewLight}
+   if(current)syncClips(current,view)
    for(const input of modelFields.querySelectorAll('input,select')){
-     if(input.type==='checkbox')input.checked=view.spin
-     else input.value=view[input.name]
+     if(input.type==='checkbox')input.checked=input.name==='showTimeline'?view.showTimeline!==false:input.name==='spin'?view.spin:(view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches)
+     else if(input.name!=='clip')input.value=view[input.name]
      if(input.type==='range')input.nextElementSibling.value=lightValue(input)
    }
  }
@@ -404,10 +534,10 @@
    const input=e.target
    const value=input.type==='checkbox'?input.checked:input.type==='range'?input.valueAsNumber:input.value
    const preset=input.name==='lighting'?presets[value]:{}
-   if(input.name==='lighting'||lightNames.includes(input.name)){
+   if(['lighting','backdrop','playClip','showTimeline','clip'].includes(input.name)||lightNames.includes(input.name)){
      const el=nodes.get(selected).el
      delete el.previewLight
-     changeLight(el,{...preset,[input.name]:value})
+     changeLight(el,{...preset,...(input.name==='clip'?{playClip:true}:{}),[input.name]:value})
      return
    }
    change({modelView:{...modelConfig(state(selected)),...preset,[input.name]:value}})
@@ -574,7 +704,7 @@
    else drawer.open=true
  }
  function pickTarget(e){
-   if(!picking()||e.altKey||panel.contains(e.target)||e.target.closest('.light-tools'))return
+   if(!picking()||e.altKey||panel.contains(e.target)||e.target.closest('.light-tools,.clip-time'))return
    for(const el of e.composedPath()){
      for(const [id,item] of nodes)if(item.el===el)return id
      if(el===document.body)break

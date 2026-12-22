@@ -1576,5 +1576,20 @@ window.portfolioCatalog = [
     "localVideo": "assets/library/30e8f12cec2a57e9e1d96299.mp4",
     "dimensions": [],
     "smallCover": "assets/library/30e8f12cec2a57e9e1d96299-512.webp"
+  },
+  {
+    "id": 33,
+    "title": "GLB导入导出网页预览测试",
+    "category": 3,
+    "note": "",
+    "story": "",
+    "en": "",
+    "cover": "assets/library/af07eb831e1b1789d02f65d2-960.webp",
+    "images": [],
+    "bili": "",
+    "model": "assets/library/da810cacad03d67176057cc2.glb",
+    "modelSource": "https://sketchfab.com/3d-models/bunny-robot-c9737a95ef1e4e72a85d87914544cee9",
+    "dimensions": [],
+    "smallCover": "assets/library/af07eb831e1b1789d02f65d2-512.webp"
   }
 ];
