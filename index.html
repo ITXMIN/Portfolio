@@ -114,7 +114,7 @@ main,footer{width:90%}#works,#about{padding:60px 0}.tabs{gap:4px}.tabs button{fo
 <link rel="stylesheet" href="assets/features.css">
 <link rel="stylesheet" href="assets/hero.css?v=104a">
 <link rel="stylesheet" href="assets/motion.css">
-<link rel="stylesheet" href="assets/studio.css?v=112">
+<link rel="stylesheet" href="assets/studio.css?v=113">
 <link rel="stylesheet" href="assets/work-sort.css">
 <link rel="icon" type="image/svg+xml" sizes="any" href="assets/palette.svg">
 <script>
@@ -149,7 +149,7 @@ const previewStore=(()=>{
 <script defer src="assets/gradient-ascii.js"></script>
 <script defer src="assets/opening-settings.js?v=104m"></script>
 <script defer src="assets/light-tunnel.js"></script>
-<style>html:not(.has-contact):not(:has(#layout-panel:not([hidden]))) :is(nav .contact,#contact>div,#contact>strong){display:none!important}</style><meta name="version" content="v1.0.7"><body>
+<style>html:not(.has-contact):not(:has(#layout-panel:not([hidden]))) :is(nav .contact,#contact>div,#contact>strong){display:none!important}</style><meta name="version" content="v1.0.8"><body>
 <div id="opening" aria-hidden="true"><div></div><canvas></canvas></div>
 <section id="home"><img id="bg" src="assets/web/sky.webp" alt=""><video preload="auto" id="film" class="film" muted playsinline hidden></video><video class="film" preload="auto" muted playsinline hidden></video>
 <nav><a href="#home" class="brand" aria-label="返回首页"><svg viewBox="0 0 32 32" aria-hidden="true" fill="currentColor"><path d="M16 2C8 2 1 8 1 17s7 13 14 13c5 0 6-4 4-7-1.4-2.6.3-4 3-4h3c4 0 6-2 6-5C31 7 24 2 16 2Z"/><g fill="var(--lime)"><circle cx="7" cy="16" r="2.3"/><circle cx="11" cy="9.5" r="2.3"/><circle cx="18.5" cy="7.8" r="2.3"/><circle cx="25" cy="12" r="2.3"/><circle cx="12" cy="23" r="3"/></g></svg></a><div class="links"><a href="#home">首页</a><a href="#works">作品分类</a><a href="#games">游戏</a><a href="#about">关于我</a></div><div class="controls">
@@ -195,8 +195,9 @@ const previewStore=(()=>{
 </section></main>
 <footer id="contact"><strong>联系我</strong><div><a href="mailto:hello@example.com">hello@example.com</a> <button id="copy">复制</button><br><small>原型示例邮箱</small></div><a id="github-project" href="https://github.com/ITXMIN/Portfolio" target="_blank" rel="noopener noreferrer">GitHub · ITXMIN/Portfolio</a><a href="#home">回到顶部</a>
 <details id="release-notes">
-<summary><span>更新日志</span> · v1.0.7</summary>
+<summary><span>更新日志</span> · v1.0.8</summary>
 <dl>
+<dt>v1.0.8</dt><dd>修复 3D 查看器更换背景色后「背景」按钮下方出现亮边的问题。</dd>
 <dt>v1.0.7</dt><dd>「实验」新增 Bunny Robot 动画预览。切换行走和奔跑动作，拖动时间线查看细节。3D 查看器支持全屏、缩放和背景调色。</dd>
 <dt>v1.0.6</dt><dd>页脚新增更新日志，方便回看作品和网站的变化。</dd>
 <dt>v1.0.5</dt><dd>3D 模型新增四种灯光预设，可调节环境光方向、亮度和阴影。默认播放曲目改为贝多芬《月光奏鸣曲》第三乐章。「联系我」新增 GitHub 项目链接。</dd>

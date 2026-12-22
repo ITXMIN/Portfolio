@@ -244,9 +244,9 @@ model-viewer,.model-load {width:100%;height:clamp(280px,55vh,620px);background:#
 .light-tools .viewer-rail button,.light-tools .bg-picker{display:flex;align-items:center;justify-content:center;padding:0;width:42px;height:38px;border-radius:10px;cursor:pointer}
 .light-tools .viewer-rail button[aria-label]:not(.clip-play){font-size:21px}
 .light-tools .viewer-rail [hidden],.light-tools [hidden],#model-fields label[hidden]{display:none!important}
-.light-tools .viewer-rail .bg-picker{display:flex;position:relative;gap:0;border-bottom:3px solid var(--model-bg);background:#ffffff12}
+.light-tools .viewer-rail .bg-picker{display:flex;position:relative;gap:0;border:0;background:#ffffff12}
 .light-tools .bg-picker input{position:absolute;inset:0;opacity:0;height:100%;width:100%;cursor:pointer}
-.bg-picker:focus-within,.light-tools button[aria-expanded=true]{outline:1px solid #c0ff35}
+.bg-picker:has(input:focus-visible),.light-tools button[aria-expanded=true]{outline:1px solid #c0ff35}
 .light-tools .light-sheet:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);width:330px;min-width:0;padding:12px;gap:10px}
 .model-stage .clip-picker:not([hidden]){position:relative;display:grid;place-items:center;height:38px;background:#ffffff12;border-radius:10px;cursor:pointer}
 .model-stage .clip-picker:focus-within{outline:1px solid #c0ff35}
