@@ -1572,7 +1572,8 @@ window.portfolioCatalog = [
     "cover": "assets/library/30e8f12cec2a57e9e1d96299.jpg",
     "images": [],
     "bili": "",
-    "model": "",
+    "model": "assets/library/662032c9b870e7e288058c41.glb",
+    "modelSource": "https://sketchfab.com/3d-models/terrarium-bots-nerdscribbles-bf9a19aae6914a2c866311887edc8b3e",
     "localVideo": "assets/library/30e8f12cec2a57e9e1d96299.mp4",
     "dimensions": [],
     "smallCover": "assets/library/30e8f12cec2a57e9e1d96299-512.webp"

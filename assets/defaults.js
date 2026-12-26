@@ -116,6 +116,12 @@ window.siteDefaults = {
     }
   },
   "parts": {
+    "d:work31:model": {
+      "modelView": { "distance": 138 }
+    },
+    "m:work31:model": {
+      "modelView": { "distance": 138 }
+    },
     "d:work13:video": {
       "format": {
         "align": "center"
@@ -137,7 +143,7 @@ window.siteDefaults = {
         "spin": true,
         "angle": 335,
         "distance": 105,
-        "backdrop": "#203249",
+        "backdrop": "#767676",
         "lighting": "umbrella",
         "exposure": 1,
         "shadow": 1,
@@ -185,7 +191,7 @@ window.siteDefaults = {
         "spin": true,
         "angle": 335,
         "distance": 105,
-        "backdrop": "#203249",
+        "backdrop": "#767676",
         "lighting": "umbrella",
         "exposure": 1,
         "shadow": 1,

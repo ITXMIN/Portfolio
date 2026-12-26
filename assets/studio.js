@@ -50,18 +50,35 @@
       <div class="panel-actions"><button id="apply-model">应用地址</button><button id="remove-model">移除模型</button></div>
     </div>
     <div id="model-fields" hidden>
-      <label>灯光预设<select name="lighting"><option value="umbrella">Studio White Umbrella · 白伞棚灯</option><option value="neutral">中性环境光</option><option value="soft">明亮柔光</option><option value="contrast">高反差</option></select></label>
+      <small>灯光、背景和通道设置全站共用，动作与镜头按作品设置。</small>
+      <label>灯光预设<select name="lighting"><option value="umbrella">Studio White Umbrella · 白伞棚灯</option><option value="workshop">Artist Workshop · 画室</option><option value="neutral">中性环境光</option><option value="soft">明亮柔光</option><option value="contrast">高反差</option></select></label>
       <label>旋转 HDR<input type="range" name="rotationHDR" min="0" max="360" step="1"><output></output></label>
       <label>光照强度<input type="range" name="intensityHDR" min="0" max="4" step="0.05"><output></output></label>
       <label>曝光<input type="range" name="exposure" min="0.1" max="3" step="0.05"><output></output></label>
       <label>阴影强度<input type="range" name="shadow" min="0" max="2" step="0.05"><output></output></label>
       <label>柔和度<input type="range" name="softness" min="0" max="1" step="0.05"><output></output></label>
+      <label hidden class="body-mode">原版配色<input type="checkbox" name="originalBody"></label>
+      <label>精细渲染<input type="checkbox" name="fineRender"></label>
+      <label>景深<input type="checkbox" name="dof"></label>
+      <label>焦点偏移<input type="range" name="focusOffset" min="-100" max="100" step="1"><output></output></label>
+      <label>虚化强度<input type="range" name="dofStrength" min="0" max="3" step="0.05"><output></output></label>
+      <label>辉光<input type="checkbox" name="bloom"></label>
+      <label>辉光强度<input type="range" name="bloomStrength" min="0" max="3" step="0.05"><output></output></label>
+      <label>亮度阈值<input type="range" name="bloomThreshold" min="0" max="2" step="0.05"><output></output></label>
+      <label>扩散半径<input type="range" name="bloomRadius" min="0" max="4" step="0.1"><output></output></label>
       <label hidden id="clip-setting">播放动画<input type="checkbox" name="playClip"></label>
       <label hidden id="timeline-setting">显示时间线<input type="checkbox" name="showTimeline"></label>
       <label hidden id="clip-choice">动画片段<select name="clip"></select></label>
       <label>自动旋转<input type="checkbox" name="spin"></label>
       <label>初始角度<input type="range" name="angle" min="0" max="359"><output></output></label>
-      <label>镜头距离<input type="range" name="distance" min="65" max="120"><output></output></label>
+      <label>初始距离<input type="number" name="distance" step="any" min="0" required><span>%</span></label>
+      <label>色调映射<select name="tone"><option value="linear">LookDev · 线性</option><option value="auto">原始默认</option><option value="aces">ACES</option></select></label>
+      <label>显示通道<select name="channel">${window.lookGroups.map(([group,items])=>items.length?'<optgroup label="'+group+'">'+items.map(([k,v,,param,,approx])=>'<option value="'+k+'">'+v+(approx?' ≈':'')+(param?' · '+param:'')+'</option>').join('')+'</optgroup>':'').join('')}</select></label>
+      <label>UV 棋盘缩放<input type="range" name="uvScale" min="0.1" max="4" step="0.05"><output></output></label>
+      <label>叠加线框<input type="checkbox" name="wire"></label>
+      <label>线框拓扑<select name="wireType"><option value="tri">三角面</option><option value="quad">四边面预览</option></select></label>
+      <label>线框色<input type="color" name="wireColor"></label>
+      <label>单面显示<input type="checkbox" name="singleSide"></label>
       <label>背景色<input type="color" name="backdrop"></label>
     </div>
     <div id="about-fields" hidden>
@@ -207,7 +224,7 @@
  const bounds=matchMedia('(max-width:700px), (max-aspect-ratio:4/5)')
  let count=0,stamp=0
  document.addEventListener('click',e=>{
-   if(!e.target.closest('#detail .case-bar span,#arcade header strong'))return
+   if(!e.target.closest('#detail .case-bar span,#arcade header strong,#documents header strong'))return
    const now=performance.now()
    count=now-stamp<900?count+1:1
    stamp=now
@@ -218,16 +235,24 @@
  const modelButton=$('#choose-model'),modelFile=$('#model-file'),modelPath=$('#model-path'),modelTip=$('#model-tip')
  const presets={
    umbrella:{exposure:1,shadow:1,softness:1},
+   workshop:{exposure:1,shadow:1,softness:1},
    neutral:{exposure:1,shadow:1,softness:1},
    soft:{exposure:1.35,shadow:.45,softness:1},
    contrast:{exposure:.9,shadow:1.45,softness:.25}
  }
  const hdrZero=70
+ const fxDefaults={fineRender:true,dof:false,focusOffset:0,dofStrength:1,bloom:false,bloomStrength:.55,bloomThreshold:.7,bloomRadius:1.5}
+ const modelKeys=['playClip','clip','focusOffset','originalBody']
+ const viewerKeys=[...Object.keys(fxDefaults).filter(k=>k!=='focusOffset'),'rotationHDR','intensityHDR','relativeHDR','exposure','shadow','softness','lighting','backdrop','tone','channel','uvScale','wire','wireType','wireColor','singleSide','spin','showTimeline']
+ let viewerPreview={}
+ 
  function modelConfig(c){
-   const v={spin:true,angle:335,distance:105,backdrop:'#203249',lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
+   const v={...fxDefaults,originalBody:true,spin:true,angle:335,distance:105,backdrop:'#767676',tone:'linear',channel:'final',uvScale:1,wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
    // Older saved angles were absolute, including explicit 0°.
    if(c.modelView?.rotationHDR!=null&&!v.relativeHDR)v.rotationHDR=(v.rotationHDR-hdrZero+360)%360
    v.relativeHDR=true
+   Object.assign(v,parts.viewerDefaults,viewerPreview)
+   if(v.channel==='wire'){v.channel='final';v.wire=true}
    return v
  }
  modelButton.onclick=()=>{
@@ -269,28 +294,41 @@
    updateModelSource(+detail.dataset.project,value)
  }
  $('#remove-model').onclick=()=>updateModelSource(+detail.dataset.project,'')
- let offlineLight
+ const hdrEnvironments={
+   umbrella:{src:'assets/studio-umbrella.hdr',offline:'umbrellaHDR'},
+   workshop:{src:'assets/artist-workshop.hdr',offline:'workshopHDR'}
+ }
  function environment(mv,lighting){
    mv.dataset.lighting=lighting
-   if(lighting!=='umbrella'){
+   const env=hdrEnvironments[lighting]
+   if(!env){
      mv.setAttribute('environment-image',lighting==='contrast'?'legacy':'neutral')
      return
    }
    if(location.protocol!=='file:'){
-     mv.setAttribute('environment-image','assets/studio-umbrella.hdr')
+     mv.setAttribute('environment-image',env.src)
      return
    }
    // Direct local previews cannot fetch a sibling HDR over file://.
-   offlineLight??=new Promise((resolve,reject)=>{
+   env.ready??=new Promise((resolve,reject)=>{
      const script=document.createElement('script')
-     script.src='assets/studio-umbrella.hdr.js'
-     script.onload=()=>{script.remove();resolve(window.umbrellaHDR)}
-     script.onerror=()=>{script.remove();reject(Error('无法读取离线棚灯'))}
+     script.src=env.src+'.js'
+     script.onload=()=>{
+       script.remove()
+       const url=window[env.offline]
+       if(url)resolve(url)
+       else reject(Error('离线环境图无效 '+env.src))
+     }
+     script.onerror=()=>{script.remove();reject(Error('无法读取离线环境图 '+env.src))}
      document.head.append(script)
    })
-   offlineLight.then(url=>{
-     if(mv.isConnected&&mv.dataset.lighting==='umbrella')mv.setAttribute('environment-image',url)
-   }).catch(error=>{offlineLight=null;console.warn(error)})
+   env.ready.then(url=>{
+     if(mv.isConnected&&mv.dataset.lighting===lighting)mv.setAttribute('environment-image',url)
+   }).catch(error=>{
+     env.ready=null
+     if(mv.dataset.lighting===lighting)delete mv.dataset.lighting
+     console.warn(error)
+   })
  }
  // The bundled model-viewer exposes its Three.js scene via a symbol.
  // Isolate this adapter and guard it when replacing the viewer library.
@@ -298,30 +336,55 @@
    const symbol=Object.getOwnPropertySymbols(mv).find(k=>k.description==='scene')
    const scene=mv[symbol]
    if(!scene?.environmentRotation||!scene.queueRender)return false
-   scene.environmentRotation.y=((v.rotationHDR+hdrZero)%360)*Math.PI/180
+   // The turntable rotates the model, not the camera. Keep the HDR fixed in model space.
+   if(!mv.syncHDR){
+     const before=scene.onBeforeRender
+     mv.syncHDR=()=>{scene.environmentRotation.y=mv.hdrOffset+(scene.yaw||0)}
+     scene.onBeforeRender=function(...args){before?.apply(this,args);mv.syncHDR()}
+   }
+   mv.hdrOffset=((Number(v.rotationHDR)+hdrZero)%360)*Math.PI/180
+   mv.syncHDR()
    scene.environmentIntensity=v.intensityHDR
    scene.queueRender()
    return true
  }
  const lightNames=['rotationHDR','intensityHDR','exposure','shadow','softness']
- const units={rotationHDR:'°',intensityHDR:'×',angle:'°',distance:'%'}
+ const units={focusOffset:'%',uvScale:'×',rotationHDR:'°',intensityHDR:'×',angle:'°',distance:'%'}
  function lightValue(input){
    return (input.step==='0.05'?Number(input.value).toFixed(2):input.value)+(units[input.name]||'')
  }
  function changeLight(el,delta){
    const entry=[...nodes].find(([,v])=>v.el===el)
    if(!entry)return
+   const initial=modelConfigFor(el)
+   const canOverlay=name=>['final','raw','clay','surface'].includes(name)
+   if(delta.dofStrength!=null||delta.focusOffset!=null)delta.dof??=true
+   if(delta.bloomStrength!=null||delta.bloomThreshold!=null||delta.bloomRadius!=null)delta.bloom??=true
+   if(delta.uvScale!=null)delta.channel='uv'
+   if(delta.channel&&!canOverlay(delta.channel))delta.wire=false
+   if(delta.wireType||delta.wireColor)delta.wire=true
+   if(delta.wire&&!canOverlay(delta.channel||initial.channel))delta.channel='clay'
+   const common=viewerKeys.some(k=>k in delta)
    const id=entry[0],view={...modelConfig(state(id)),...el.previewLight,...delta}
    if(local||!panel.hidden){
+     if(common){
+       parts.viewerDefaults=changes.viewerDefaults=Object.fromEntries(viewerKeys.map(k=>[k,view[k]]))
+       viewerPreview={}
+     }
      delete el.previewLight
      parts[id]=changes[id]={...state(id),modelView:view}
      const other=(id[0]==='d'?'m':'d')+id.slice(1)
-     const shared=Object.fromEntries([...lightNames,'relativeHDR','lighting','backdrop','playClip','showTimeline','clip'].map(k=>[k,view[k]]))
+     const shared=Object.fromEntries([...viewerKeys,...modelKeys].map(k=>[k,view[k]]))
      parts[other]=changes[other]={...state(other),modelView:{...state(other).modelView,...shared}}
      try{previewStore.setItem(key,JSON.stringify(changes))}catch{}
-     status.textContent=local?'灯光预览 · 点「保存修改」写入网站':'灯光预览 · 尚未写入网站'
+     status.textContent=local?'查看器预览 · 点「保存修改」写入网站':'查看器预览 · 尚未写入网站'
    }else{
-     el.previewLight={...el.previewLight,...delta}
+     const own={...el.previewLight}
+     for(const [k,value] of Object.entries(delta)){
+       if(viewerKeys.includes(k))viewerPreview[k]=value
+       else own[k]=value
+     }
+     el.previewLight=own
    }
    configureModel(el,state(id),true)
    if(selected===id)modelInputs(state(id))
@@ -431,10 +494,20 @@
      const stage=el.querySelector('.model-stage')
      const rail=document.createElement('div')
      rail.className='viewer-rail'
-     rail.innerHTML='<button type="button" class="expand-view">全屏</button><button type="button" aria-label="放大">＋</button><button type="button" aria-label="缩小">−</button><button type="button" class="clip-play" hidden></button><label class="bg-picker">背景<input type="color" name="backdrop" aria-label="模型背景色"></label>'
+     rail.innerHTML='<button type="button" class="expand-view">全屏</button><button type="button" aria-label="放大">＋</button><button type="button" aria-label="缩小">−</button><button type="button" class="camera-home" title="恢复初始镜头">归位</button><button type="button" class="clip-play" hidden></button><label class="bg-picker">背景<input type="color" name="backdrop" aria-label="模型背景色"></label>'
      const [full,plus,minus]=rail.querySelectorAll('button')
      plus.onclick=()=>stage.querySelector('model-viewer')?.zoom(2)
      minus.onclick=()=>stage.querySelector('model-viewer')?.zoom(-2)
+     rail.querySelector('.camera-home').onclick=()=>{
+       const mv=stage.querySelector('model-viewer')
+       if(!mv?.loaded)return
+       mv.cameraTarget='auto auto auto'
+       // Ask model-viewer to recalculate its orbit bounds before resetting.
+       mv.requestUpdate('maxCameraOrbit')
+       mv.cameraOrbit=mv.getAttribute('camera-orbit')
+       mv.resetTurntableRotation()
+       mv.jumpCameraToGoal()
+     }
      rail.querySelector('input').oninput=e=>changeLight(el,{backdrop:e.target.value})
      const fullLabel=()=>full.textContent=document.fullscreenElement===stage||stage.classList.contains('screen-fit')?'退出':'全屏'
      stage.onfullscreenchange=fullLabel
@@ -457,21 +530,52 @@
        input.oninput=()=>changeLight(el,{[name]:input.valueAsNumber})
        sheet.append(label)
      }
-     toggle.onclick=()=>{
-       sheet.hidden=!sheet.hidden
-       toggle.setAttribute('aria-expanded',String(!sheet.hidden))
-       toggle.textContent=sheet.hidden?'灯光':'收起'
+     const effects=document.createElement('button')
+     effects.type='button'
+     effects.className='fx-toggle'
+     rail.append(effects)
+     const fx=document.createElement('div')
+     fx.className='light-sheet fx-sheet'
+     fx.hidden=true
+     fx.innerHTML='<div class="light-bar"><strong>渲染与镜头效果</strong><button type="button">复位</button></div>'
+     fx.querySelector('button').onclick=()=>changeLight(el,{...fxDefaults})
+     box.append(fx)
+     for(const name of [...Object.keys(fxDefaults),'originalBody']){
+       const label=modelFields.querySelector('[name="'+name+'"]').parentElement.cloneNode(true)
+       const input=label.querySelector('input')
+       input.oninput=()=>changeLight(el,{[name]:input.type==='checkbox'?input.checked:input.valueAsNumber})
+       if(name==='originalBody'){
+         label.firstChild.textContent='原版配色 · 关闭后机身受光'
+         sheet.prepend(label)
+       }
+       else fx.append(label)
+     }
+     fx.insertAdjacentHTML('beforeend','<small>点击模型对焦，向左调近，向右调远。</small><button type="button" class="fx-final">切回最终渲染查看效果</button>')
+     fx.querySelector('.fx-final').onclick=()=>changeLight(el,{channel:'final',wire:false})
+     const panels=[[toggle,sheet,'灯光'],[effects,fx,'效果']]
+     function show(active){
+       for(const [button,tab,title] of panels){
+         tab.hidden=active!==tab
+         button.setAttribute('aria-expanded',String(!tab.hidden))
+         button.textContent=tab.hidden?title:'收起'
+       }
        updateSpin(el)
      }
+     for(const [button,tab] of panels)button.onclick=()=>show(tab.hidden?tab:null)
+     show(null)
      box.onkeydown=e=>{
-       if(e.key==='Escape'&&!sheet.hidden){e.stopPropagation();toggle.click();toggle.focus()}
+       const active=panels.find(([,tab])=>!tab.hidden)
+       if(e.key==='Escape'&&active){e.stopPropagation();show(null);active[0].focus()}
      }
      reset.onclick=()=>changeLight(el,{rotationHDR:0,intensityHDR:1,...presets[modelConfigFor(el).lighting]})
      el.querySelector('.model-stage').append(box)
    }
    box.querySelector('[name=lighting]').value=view.lighting
    box.querySelector('[name=backdrop]').value=view.backdrop
+   box.querySelector('.fx-final').hidden=view.channel==='final'&&!view.wire
+   box.querySelector('.body-mode').hidden=!el.hasAttribute('data-sentinel')
    for(const input of box.querySelectorAll('.light-sheet input')){
+     if(input.type==='checkbox'){input.checked=view[input.name];continue}
      input.value=view[input.name]
      input.nextElementSibling.value=lightValue(input)
    }
@@ -482,7 +586,7 @@
    return {...modelConfig(state(entry?.[0])),...el.previewLight}
  }
  function updateSpin(el){
-   const open=el.querySelector('.light-toggle')?.getAttribute('aria-expanded')==='true'
+   const open=!!el.querySelector('.viewer-rail [aria-expanded=true]')
    const editing=nodes.get(selected)?.el===el&&modelFields.contains(document.activeElement)&&document.activeElement.name!=='spin'
    const mv=el.querySelector('model-viewer')
    const frozen=mv?.availableAnimations?.length&&mv.paused
@@ -492,6 +596,45 @@
    const el=nodes.get(selected)?.el
    if(el)queueMicrotask(()=>updateSpin(el))
  })
+ // Use the same dolly for wheel, pinch, keyboard and the +/- buttons.
+ // The bundled controller interpolates toward a fixed zoom limit, so passing
+ // Infinity would break damping and the near/far planes. Fit them as we move.
+ function freeZoom(mv){
+   const controls=mv[Object.getOwnPropertySymbols(mv).find(k=>k.description==='controls')]
+   if(!controls?.adjustOrbit||!controls.goalSpherical||!controls.updateNearFar)return
+   mv.minCameraOrbit='auto auto 0m'
+   // Keep tap-to-focus on geometry. The native miss handler resets the
+   // target and zooms out, which is especially disruptive with free zoom.
+   const scene=controls.scene
+   if(controls.recenter&&scene?.positionAndNormalFromPoint){
+     controls.recenter=function(event){
+       const {clientX:x,clientY:y}=event
+       if(performance.now()-this.startTime>300||
+          Math.abs(x-this.startPointerPosition.clientX)>2||
+          Math.abs(y-this.startPointerPosition.clientY)>2)return
+       const hit=scene.positionAndNormalFromPoint(scene.getNDC(x,y))
+       if(!hit)return
+       const point=scene.target.worldToLocal(hit.position)
+       scene.setTarget(point.x,point.y,point.z)
+     }
+   }
+   const original=controls.adjustOrbit
+   controls.adjustOrbit=function(theta,phi,zoom){
+     original.call(this,theta,phi,0)
+     if(!zoom)return
+     const radius=this.goalSpherical.radius*Math.exp(zoom)
+     if(!(radius>0&&Number.isFinite(radius)))return
+     this.options.maximumRadius=Math.max(radius,this.spherical.radius)
+     this.setOrbit(undefined,undefined,radius)
+   }
+   let lastRadius
+   mv.addEventListener('camera-change',()=>{
+     const radius=mv.getCameraOrbit().radius
+     if(radius===lastRadius||!(radius>0))return
+     lastRadius=radius
+     controls.updateNearFar(0,2*Math.max(radius,controls.scene.farRadius()))
+   })
+ }
  function configureModel(el,c,lightOnly=false){
    const view={...modelConfig(c),...el.previewLight}
    const box=lightTools(el,view)
@@ -500,11 +643,15 @@
    if(!mv)return
    if(!mv.lightBound){
      mv.lightBound=true
+     freeZoom(mv)
      const refreshLight=()=>setLight(mv,modelConfigFor(el))
+     mv.addEventListener('load',()=>window.applyLook(mv,modelConfigFor(el),delta=>changeLight(el,delta)))
      mv.addEventListener('environment-change',refreshLight)
      for(const event of ['play','pause'])mv.addEventListener(event,()=>updateSpin(el))
      mv.addEventListener('load',()=>{refreshLight();syncClips(el,modelConfigFor(el));updateSpin(el)})
    }
+   if(!mv.loaded)mv.toneMapping=view.tone
+   window.applyLook(mv,view,delta=>changeLight(el,delta))
    syncClips(el,view)
    const supported=setLight(mv,view)
    for(const input of box.querySelectorAll('[name=rotationHDR],[name=intensityHDR]'))input.disabled=!supported
@@ -514,8 +661,13 @@
    mv.setAttribute('shadow-softness',view.softness)
    updateSpin(el)
    if(lightOnly)return
-   const orbit=view.angle+'deg 75deg '+view.distance+'%'
-   if(mv.getAttribute('camera-orbit')!==orbit)mv.setAttribute('camera-orbit',orbit)
+   const distance=Number(view.distance)>0?Number(view.distance):105
+   const orbit=view.angle+'deg 75deg '+distance+'%'
+   if(mv.getAttribute('camera-orbit')!==orbit){
+     // Re-establish the starting radius even after the user has zoomed in.
+     mv.maxCameraOrbit='auto auto '+Math.max(100,distance/1.05)+'%'
+     mv.setAttribute('camera-orbit',orbit)
+   }
  }
  window.applyModelView=el=>{
    for(const [id,item] of nodes)if(item.el===el&&el.matches('.sentinel-viewer'))configureModel(el,state(id))
@@ -523,20 +675,29 @@
  function modelInputs(c){
    const current=nodes.get(selected)?.el
    const view={...modelConfig(c),...current?.previewLight}
+   modelFields.querySelector('.body-mode').hidden=!current?.hasAttribute('data-sentinel')
    if(current)syncClips(current,view)
+   for(const option of modelFields.querySelectorAll('[name=channel] option')){
+     option.disabled=!!current?.querySelector('[data-pass="'+option.value+'"]:disabled')
+     if(option.disabled&&option.value===view.channel)view.channel='final'
+   }
    for(const input of modelFields.querySelectorAll('input,select')){
-     if(input.type==='checkbox')input.checked=input.name==='showTimeline'?view.showTimeline!==false:input.name==='spin'?view.spin:(view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches)
+     if(input.type==='checkbox')input.checked=['wire','singleSide','fineRender','dof','bloom','originalBody'].includes(input.name)?view[input.name]:input.name==='showTimeline'?view.showTimeline!==false:input.name==='spin'?view.spin:(view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches)
      else if(input.name!=='clip')input.value=view[input.name]
      if(input.type==='range')input.nextElementSibling.value=lightValue(input)
    }
  }
+ const initialDistance=modelFields.querySelector('[name=distance]')
+ initialDistance.onblur=()=>{
+   if(!(initialDistance.valueAsNumber>0))initialDistance.value=modelConfig(state(selected)).distance
+ }
  modelFields.oninput=e=>{
    const input=e.target
-   const value=input.type==='checkbox'?input.checked:input.type==='range'?input.valueAsNumber:input.value
+   if(input.name==='distance'&&!(input.valueAsNumber>0))return
+   const value=input.type==='checkbox'?input.checked:['range','number'].includes(input.type)?input.valueAsNumber:input.value
    const preset=input.name==='lighting'?presets[value]:{}
-   if(['lighting','backdrop','playClip','showTimeline','clip'].includes(input.name)||lightNames.includes(input.name)){
+   if(viewerKeys.includes(input.name)||modelKeys.includes(input.name)){
      const el=nodes.get(selected).el
-     delete el.previewLight
      changeLight(el,{...preset,...(input.name==='clip'?{playClip:true}:{}),[input.name]:value})
      return
    }
@@ -704,7 +865,7 @@
    else drawer.open=true
  }
  function pickTarget(e){
-   if(!picking()||e.altKey||panel.contains(e.target)||e.target.closest('.light-tools,.clip-time'))return
+   if(!picking()||e.altKey||panel.contains(e.target)||e.target.closest('.light-tools,.clip-time,.look-inspector'))return
    for(const el of e.composedPath()){
      for(const [id,item] of nodes)if(item.el===el)return id
      if(el===document.body)break
@@ -749,7 +910,7 @@
  }
  $('#edit-about').onclick=()=>selectAbout([...nodes.keys()].find(id=>id.endsWith(':site:about')))
  function refresh(){
-   const host=detail.open?detail:$('#arcade')?.open?$('#arcade'):document.body
+   const host=detail.open?detail:$('#arcade[open],#documents[open]')||document.body
    if(panel.parentNode!==host)host.append(panel)
    const prefix=(bounds.matches?'m:':'d:')+(detail.open?'work'+detail.dataset.project:host.id||'site')+':'
    const prev=nodes
@@ -780,6 +941,12 @@
      one('actions','项目翻页','.case-foot')
      host.querySelectorAll('#feature figure').forEach((el,i)=>add('image'+(el.dataset.originalIndex??i),'图片 '+(Number(el.dataset.originalIndex??i)+1),el))
      host.querySelectorAll('#feature [data-mq],#feature h3,#feature figcaption,.case-layout:not([hidden]) h3').forEach((el,i)=>add('caption'+(el.dataset.originalCaption??i),el.textContent,el))
+   }else if(host.id==='documents'){
+     one('title','文档标题','h2')
+     host.querySelectorAll('.doc-card').forEach((el,i)=>{
+       add('card-'+el.dataset.doc,'文档卡片 '+(i+1),el,true)
+       add('label-'+el.dataset.doc,'文档名称 '+(i+1),el.querySelector('h3'))
+     })
    }else if(host.id==='arcade'){
      one('title','游戏标题','h2')
      host.querySelectorAll('.game-card').forEach((el,i)=>{
@@ -791,7 +958,8 @@
      one('line2','标题第二行','h1 span')
      one('subtitle','首页副标题','.intro p')
      one('cards','首页卡片组','#cards',true)
-     ;[...host.querySelectorAll('nav .links a,nav .contact'),...host.querySelectorAll('.controls button')].forEach((el,i)=>add('nav'+i,el.textContent.trim()||el.getAttribute('aria-label'),el,el.tagName==='BUTTON'))
+     ;[...host.querySelectorAll('nav .links a:not([href="#documents"]),nav .contact'),...host.querySelectorAll('.controls button')].forEach((el,i)=>add('nav'+i,el.textContent.trim()||el.getAttribute('aria-label'),el,el.tagName==='BUTTON'))
+     one('nav-documents','导航 · 文档','nav a[href="#documents"]')
      one('works','作品区标题','#works h2')
      one('works-cn','作品区副标题','#works .line p')
      one('tabs','作品分类按钮','.tabs')

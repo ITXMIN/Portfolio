@@ -288,7 +288,8 @@ function addProjectMedia(id){
    wrap.classList.add('sentinel-viewer')
    wrap.insertAdjacentHTML('afterbegin','<header><h3>3D 模型</h3><span>拖动旋转 · 滚轮或双指缩放</span></header>')
    if(sentinel){
-     wrap.insertAdjacentHTML('beforeend','<small><a href="https://sketchfab.com/3d-models/cloud-sentinel-de46d2705b8d4c36b33247d7c2a6b306" target="_blank" rel="noopener">Cloud Sentinel</a> · <a href="https://sketchfab.com/Crysis007-94" target="_blank" rel="noopener">Osho</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a> · 网页版调整主体光照</small>')
+     wrap.dataset.sentinel=''
+     wrap.insertAdjacentHTML('beforeend','<small><a href="https://sketchfab.com/3d-models/cloud-sentinel-de46d2705b8d4c36b33247d7c2a6b306" target="_blank" rel="noopener">Cloud Sentinel</a> · <a href="https://sketchfab.com/Crysis007-94" target="_blank" rel="noopener">Osho</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a> · 可选主体棚灯照明</small>')
    }
    if(work.modelSource?.startsWith('https://sketchfab.com/3d-models/')){
      const credit=document.createElement('small')
@@ -297,7 +298,10 @@ function addProjectMedia(id){
      link.target='_blank'
      link.rel='noopener noreferrer'
      link.textContent=work.modelSource.endsWith('c9737a95ef1e4e72a85d87914544cee9')?'Bunny Robot · Sketchfab 原模型':'Sketchfab 原模型'
+     const terrarium=work.modelSource.endsWith('bf9a19aae6914a2c866311887edc8b3e')
+     if(terrarium)link.textContent='Terrarium Bots · N01516'
      credit.append(link)
+     if(terrarium)credit.insertAdjacentHTML('beforeend',' · 概念设计 James McDonald · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 绑定、动画及材质改编')
      if(work.modelSource.endsWith('c9737a95ef1e4e72a85d87914544cee9'))credit.append(' · 动画改编与 GLB 导出测试')
      wrap.append(credit)
    }
@@ -327,7 +331,7 @@ function addProjectMedia(id){
        if(!customElements.get('model-viewer')){
          await new Promise((resolve,reject)=>{
            const script=document.createElement('script')
-           script.src='assets/vendor/model-viewer-umd.min.js'
+           script.src='assets/vendor/model-viewer-umd.min.js?v=183fx1'
            script.onload=resolve;script.onerror=reject;document.head.append(script)
          })
        }
@@ -335,11 +339,9 @@ function addProjectMedia(id){
        mv.setAttribute('camera-controls','')
        if(!matchMedia('(prefers-reduced-motion:reduce)').matches)mv.setAttribute('auto-rotate','')
        mv.setAttribute('interaction-prompt','none')
-       if(sentinel){
-         mv.setAttribute('camera-orbit','335deg 75deg 105%')
-         mv.setAttribute('rotation-per-second','12deg')
-         mv.setAttribute('auto-rotate-delay','1600')
-       }
+       mv.setAttribute('camera-orbit','335deg 75deg 105%')
+       mv.setAttribute('rotation-per-second','12deg')
+       mv.setAttribute('auto-rotate-delay','1600')
        mv.setAttribute('shadow-intensity','1');mv.setAttribute('alt',work.title)
        let src=work.model
        if(stagedModels.has(src)){
@@ -373,7 +375,7 @@ function addProjectMedia(id){
        load.textContent='模型无法打开，请使用「编辑网站.cmd」或检查地址';load.disabled=false
      }
    }
-   if(sentinel||!location.protocol.startsWith('http')||location.hostname==='127.0.0.1')queueMicrotask(()=>{if(stage.isConnected&&!wrap.classList.contains('part-off'))load.click()})
+   if(!location.protocol.startsWith('http')||location.hostname==='127.0.0.1')queueMicrotask(()=>{if(stage.isConnected&&!wrap.classList.contains('part-off'))load.click()})
  }else{
    const empty=document.createElement('div')
    empty.className='viewer empty-model'

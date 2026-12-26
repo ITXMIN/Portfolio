@@ -158,7 +158,7 @@ nav .brand {touch-action:manipulation;user-select:none}
     transform:perspective(1000px) translateY(-5%) rotate3d(var(--tilt,0,1,0,0deg)) scale(1.05);
   }
 }
-@media(max-width:440px){
+@media(max-width:480px){
  #home nav {width:96%;gap:3px;padding:4px;font-size:11px}
  #home nav .links {gap:clamp(5px,calc(14vw - 44px),12px)}
  #home nav .controls {gap:2px}
@@ -167,6 +167,8 @@ nav .brand {touch-action:manipulation;user-select:none}
  #home nav .brand {height:30px}
 }
 @media(max-width:342px){
+ #home nav {width:98%}
+ #home nav .controls .pill {width:22px}
  #home nav .links {gap:4px}
  #home nav .contact {padding:0 3px}
  #home nav .controls {gap:1px}
