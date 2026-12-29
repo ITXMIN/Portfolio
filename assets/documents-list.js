@@ -2,10 +2,11 @@ window.portfolioDocuments = [
   {
     "name": "3D 查看器支持与 GLB 导出规范",
     "src": "Portfolio/文档/3D 查看器支持与 GLB 导出规范.pdf",
-    "hash": "899170ea0de770de0128d38f",
-    "size": 4161505,
-    "pages": 14,
-    "cover": "assets/library/899170ea0de770de0128d38f-pdf.webp"
+    "hash": "fc73686b58a4f0300bc34694",
+    "size": 6475485,
+    "pages": 13,
+    "cover": "assets/library/fc73686b58a4f0300bc34694-pdf.webp",
+    "editKey": "899170ea0de770de0128d38f"
   },
   {
     "name": "2026作品",

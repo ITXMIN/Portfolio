@@ -3,6 +3,26 @@ function escapeCopy(text=''){
 }
 // Files selected outside the local editor stay in memory until the site is saved.
 const stagedModels=new Map()
+let viewerReady
+function ensureViewer(){
+ if(customElements.get('model-viewer'))return Promise.resolve()
+ return viewerReady??=new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.src='assets/vendor/model-viewer-umd.min.js?v=183fx4'
+   script.onload=resolve
+   script.onerror=()=>{viewerReady=null;reject(Error('查看器载入失败'))}
+   document.head.append(script)
+ })
+}
+function offlineModel(asset){
+ return new Promise((resolve,reject)=>{
+   const script=document.createElement('script')
+   script.src=asset+'.js'
+   script.onload=()=>{resolve(window.localModelURL);script.remove()}
+   script.onerror=()=>{script.remove();reject(Error('缺少离线模型'))}
+   document.head.append(script)
+ })
+}
 async function importProjectGLB(file){
  if(file.size<20||file.size>64*1024**2)throw Error('请选择 64 MB 以内的 GLB 文件。')
  const header=new DataView(await file.slice(0,12).arrayBuffer())
@@ -148,6 +168,9 @@ function initPortfolioCopy(){
    }
    function fill(){
      const item=data(+select.value)
+     const lab=!!features.get(+select.value)?.studio
+     controls.model.parentElement.hidden=lab
+     $('#glb-picker').hidden=lab||location.origin!=='http://127.0.0.1:8765'
      fields.forEach(f=>controls[f].value=item[f])
      summary()
    }
@@ -278,7 +301,12 @@ function addProjectMedia(id){
  media.id='project-media'
  const video=document.createElement('section')
  video.id='project-video'
- if(work.model && /^(assets\/|https:\/\/|blob:)/i.test(work.model)){
+ if(features.get(id)?.studio){
+   const lab=document.createElement('section')
+   lab.className='viewer material-studio'
+   lab.setAttribute('aria-label','交互材质展厅')
+   media.append(lab)
+ }else if(work.model && /^(assets\/|https:\/\/|blob:)/i.test(work.model)){
    const wrap=document.createElement('section'),load=document.createElement('button')
    wrap.className='viewer';load.className='model-load';load.textContent='查看 3D 模型 · 拖动旋转 / 滚轮缩放'
    const sentinel=['assets/library/cloud_sentinel.glb','assets/library/1a7bdd26bbb4cb7ba7181ff5.glb'].includes(work.model)
@@ -328,13 +356,7 @@ function addProjectMedia(id){
    load.onclick=async()=>{
      load.disabled=true;load.textContent='正在加载模型…'
      try{
-       if(!customElements.get('model-viewer')){
-         await new Promise((resolve,reject)=>{
-           const script=document.createElement('script')
-           script.src='assets/vendor/model-viewer-umd.min.js?v=183fx1'
-           script.onload=resolve;script.onerror=reject;document.head.append(script)
-         })
-       }
+       await ensureViewer()
        const mv=document.createElement('model-viewer')
        mv.setAttribute('camera-controls','')
        if(!matchMedia('(prefers-reduced-motion:reduce)').matches)mv.setAttribute('auto-rotate','')
@@ -348,13 +370,7 @@ function addProjectMedia(id){
          src=URL.createObjectURL(stagedModels.get(src))
          mv.dataset.local=src
        }else if(location.protocol==='file:'&&/^assets\/library\/[a-z0-9_-]+\.glb$/i.test(src)){
-         const asset=src
-         src=await new Promise((resolve,reject)=>{
-           const script=document.createElement('script')
-           script.src=asset+'.js'
-           script.onload=()=>{resolve(window.localModelURL);script.remove()}
-           script.onerror=reject;document.head.append(script)
-         })
+         src=await offlineModel(src)
          mv.dataset.local=src
        }
        if(!stage.isConnected){if(mv.dataset.local)URL.revokeObjectURL(src);return}

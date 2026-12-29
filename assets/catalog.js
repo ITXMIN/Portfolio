@@ -1592,5 +1592,541 @@ window.portfolioCatalog = [
     "modelSource": "https://sketchfab.com/3d-models/bunny-robot-c9737a95ef1e4e72a85d87914544cee9",
     "dimensions": [],
     "smallCover": "assets/library/af07eb831e1b1789d02f65d2-512.webp"
+  },
+  {
+    "id": 34,
+    "title": "材质展厅",
+    "category": 3,
+    "note": "在同一束光下转动 24 颗材质球，观察金属的高光、绒布的边缘和玻璃里的另一颗玻璃。",
+    "story": "我在 Cinema 4D 里把四排球做成了同样的大小。第一排改变金属的颜色和粗糙度，第二排给表面加上清漆或绒毛。选「透射对照」，从侧面看第三排，清玻璃里能看到相邻的绿玻璃。\n\n最后一排留给贴图。选 19 号查看法线与环境遮蔽，再选 24 号，切换两份工程的导出结果，看看同一幅图案在光线下有什么变化。",
+    "en": "MATERIAL STUDIO",
+    "cover": "assets/library/64dd468802761ead95972e56-960.webp",
+    "images": [],
+    "bili": "",
+    "model": "assets/library/0c55668fe18041c2676b0af5.glb",
+    "studio": {
+      "raw": "assets/library/6e7ec44ceca45bc7db605226.glb",
+      "samples": [
+        {
+          "id": 1,
+          "name": "01 Chrome",
+          "title": "镜面铬",
+          "params": {
+            "base_color": [
+              0.78,
+              0.81,
+              0.85
+            ],
+            "specular_roughness": 0.065,
+            "base_metalness": 1.0
+          },
+          "center": [
+            -127.5,
+            27.35,
+            -78
+          ]
+        },
+        {
+          "id": 2,
+          "name": "02 Gold",
+          "title": "拉丝金",
+          "params": {
+            "base_color": [
+              0.97,
+              0.58,
+              0.14
+            ],
+            "specular_roughness": 0.29,
+            "base_metalness": 1.0,
+            "specular_roughness_anisotropy": 0.86
+          },
+          "center": [
+            -76.5,
+            27.35,
+            -78
+          ]
+        },
+        {
+          "id": 3,
+          "name": "03 Copper",
+          "title": "缎面铜",
+          "params": {
+            "base_color": [
+              0.91,
+              0.39,
+              0.21
+            ],
+            "specular_roughness": 0.36,
+            "base_metalness": 1.0
+          },
+          "center": [
+            -25.5,
+            27.35,
+            -78
+          ]
+        },
+        {
+          "id": 4,
+          "name": "04 Ruby",
+          "title": "红色金属",
+          "params": {
+            "base_color": [
+              0.53,
+              0.028,
+              0.036
+            ],
+            "specular_roughness": 0.23,
+            "base_metalness": 1.0
+          },
+          "center": [
+            25.5,
+            27.35,
+            -78
+          ]
+        },
+        {
+          "id": 5,
+          "name": "05 Graphite",
+          "title": "磨砂石墨",
+          "params": {
+            "base_color": [
+              0.085,
+              0.105,
+              0.15
+            ],
+            "specular_roughness": 0.58,
+            "base_metalness": 1.0
+          },
+          "center": [
+            76.5,
+            27.35,
+            -78
+          ]
+        },
+        {
+          "id": 6,
+          "name": "06 Patina",
+          "title": "变粗糙度金属",
+          "params": {
+            "base_color": [
+              0.06,
+              0.42,
+              0.36
+            ],
+            "specular_roughness": 0.3,
+            "base_metalness": 1.0
+          },
+          "center": [
+            127.5,
+            27.35,
+            -78
+          ]
+        },
+        {
+          "id": 7,
+          "name": "07 Porcelain",
+          "title": "白瓷",
+          "params": {
+            "base_color": [
+              0.81,
+              0.8,
+              0.76
+            ],
+            "specular_roughness": 0.15,
+            "base_metalness": 0.0,
+            "specular_ior": 1.55
+          },
+          "center": [
+            -127.5,
+            55.35,
+            -26
+          ]
+        },
+        {
+          "id": 8,
+          "name": "08 Vinyl",
+          "title": "哑光橘胶",
+          "params": {
+            "base_color": [
+              0.9,
+              0.145,
+              0.024
+            ],
+            "specular_roughness": 0.69,
+            "base_metalness": 0.0,
+            "specular_weight": 0.48
+          },
+          "center": [
+            -76.5,
+            55.35,
+            -26
+          ]
+        },
+        {
+          "id": 9,
+          "name": "09 Specular",
+          "title": "有色镜面反射",
+          "params": {
+            "base_color": [
+              0.021,
+              0.03,
+              0.065
+            ],
+            "specular_roughness": 0.21,
+            "base_metalness": 0.0,
+            "specular_weight": 0.92,
+            "specular_color": [
+              0.14,
+              0.68,
+              1.0
+            ]
+          },
+          "center": [
+            -25.5,
+            55.35,
+            -26
+          ]
+        },
+        {
+          "id": 10,
+          "name": "10 Enamel",
+          "title": "蓝色清漆",
+          "params": {
+            "base_color": [
+              0.012,
+              0.074,
+              0.35
+            ],
+            "specular_roughness": 0.42,
+            "base_metalness": 0.0,
+            "coat_weight": 1.0,
+            "coat_roughness": 0.06
+          },
+          "center": [
+            25.5,
+            55.35,
+            -26
+          ]
+        },
+        {
+          "id": 11,
+          "name": "11 Velvet",
+          "title": "酒红绒布",
+          "params": {
+            "base_color": [
+              0.19,
+              0.003,
+              0.026
+            ],
+            "specular_roughness": 0.78,
+            "base_metalness": 0.0,
+            "fuzz_weight": 0.97,
+            "fuzz_color": [
+              0.98,
+              0.29,
+              0.39
+            ],
+            "fuzz_roughness": 0.47
+          },
+          "center": [
+            76.5,
+            55.35,
+            -26
+          ]
+        },
+        {
+          "id": 12,
+          "name": "12 Silk",
+          "title": "紫色丝绸",
+          "params": {
+            "base_color": [
+              0.14,
+              0.043,
+              0.31
+            ],
+            "specular_roughness": 0.39,
+            "base_metalness": 0.0,
+            "fuzz_weight": 0.75,
+            "fuzz_color": [
+              0.62,
+              0.34,
+              0.99
+            ],
+            "fuzz_roughness": 0.22,
+            "specular_roughness_anisotropy": 0.65
+          },
+          "center": [
+            127.5,
+            55.35,
+            -26
+          ]
+        },
+        {
+          "id": 13,
+          "name": "13 Window",
+          "title": "薄壁清玻璃",
+          "params": {
+            "base_color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specular_roughness": 0.018,
+            "base_metalness": 0.0,
+            "base_weight": 0.0,
+            "transmission_weight": 1.0,
+            "geometry_thin_walled": true
+          },
+          "center": [
+            -127.5,
+            83.35,
+            26
+          ]
+        },
+        {
+          "id": 14,
+          "name": "14 Emerald",
+          "title": "绿玻璃 · 吸收",
+          "params": {
+            "base_color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specular_roughness": 0.05,
+            "base_metalness": 0.0,
+            "base_weight": 0.0,
+            "transmission_weight": 1.0,
+            "transmission_color": [
+              0.052,
+              0.85,
+              0.53
+            ],
+            "transmission_depth": 29.0,
+            "specular_ior": 1.47
+          },
+          "center": [
+            -76.5,
+            83.35,
+            26
+          ]
+        },
+        {
+          "id": 15,
+          "name": "15 Frost",
+          "title": "磨砂玻璃",
+          "params": {
+            "base_color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specular_roughness": 0.38,
+            "base_metalness": 0.0,
+            "base_weight": 0.0,
+            "transmission_weight": 1.0,
+            "geometry_thin_walled": true
+          },
+          "center": [
+            -25.5,
+            83.35,
+            26
+          ]
+        },
+        {
+          "id": 16,
+          "name": "16 Prism",
+          "title": "色散水晶",
+          "params": {
+            "base_color": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "specular_roughness": 0.035,
+            "base_metalness": 0.0,
+            "base_weight": 0.0,
+            "transmission_weight": 1.0,
+            "specular_ior": 1.82,
+            "transmission_dispersion_scale": 0.85
+          },
+          "center": [
+            25.5,
+            83.35,
+            26
+          ]
+        },
+        {
+          "id": 17,
+          "name": "17 Pearl",
+          "title": "虹彩薄膜",
+          "params": {
+            "base_color": [
+              0.08,
+              0.135,
+              0.205
+            ],
+            "specular_roughness": 0.165,
+            "base_metalness": 0.72,
+            "thin_film_weight": 1.0,
+            "thin_film_ior": 1.46,
+            "thin_film_thickness": 0.39
+          },
+          "center": [
+            76.5,
+            83.35,
+            26
+          ]
+        },
+        {
+          "id": 18,
+          "name": "18 Opal",
+          "title": "渐变膜厚",
+          "params": {
+            "base_color": [
+              0.25,
+              0.145,
+              0.088
+            ],
+            "specular_roughness": 0.23,
+            "base_metalness": 0.83,
+            "thin_film_weight": 1.0,
+            "thin_film_ior": 1.55,
+            "thin_film_thickness": 0.77
+          },
+          "center": [
+            127.5,
+            83.35,
+            26
+          ]
+        },
+        {
+          "id": 19,
+          "name": "19 Relief",
+          "title": "微纹理 · 法线与遮蔽",
+          "params": {
+            "base_color": [
+              0.56,
+              0.39,
+              0.21
+            ],
+            "specular_roughness": 0.39,
+            "base_metalness": 0.45
+          },
+          "center": [
+            -127.5,
+            111.35,
+            78
+          ]
+        },
+        {
+          "id": 20,
+          "name": "20 Carbon",
+          "title": "碳纤维 · 涂层法线",
+          "params": {
+            "base_color": [
+              0.03,
+              0.05,
+              0.085
+            ],
+            "specular_roughness": 0.42,
+            "base_metalness": 0.55,
+            "coat_weight": 1.0,
+            "coat_roughness": 0.16
+          },
+          "center": [
+            -76.5,
+            111.35,
+            78
+          ]
+        },
+        {
+          "id": 21,
+          "name": "21 Veil",
+          "title": "半透明混合",
+          "params": {
+            "base_color": [
+              0.02,
+              0.56,
+              0.91
+            ],
+            "specular_roughness": 0.21,
+            "base_metalness": 0.0,
+            "geometry_opacity": 0.42
+          },
+          "center": [
+            -25.5,
+            111.35,
+            78
+          ]
+        },
+        {
+          "id": 22,
+          "name": "22 Mesh",
+          "title": "镂空网格",
+          "params": {
+            "base_color": [
+              0.11,
+              0.46,
+              0.38
+            ],
+            "specular_roughness": 0.38,
+            "base_metalness": 0.35
+          },
+          "center": [
+            25.5,
+            111.35,
+            78
+          ]
+        },
+        {
+          "id": 23,
+          "name": "23 Neon",
+          "title": "暖色自发光",
+          "params": {
+            "base_color": [
+              0.16,
+              0.035,
+              0.004
+            ],
+            "specular_roughness": 0.3,
+            "base_metalness": 0.0,
+            "emission_luminance": 340.0,
+            "emission_color": [
+              1.0,
+              0.215,
+              0.018
+            ]
+          },
+          "center": [
+            76.5,
+            111.35,
+            78
+          ]
+        },
+        {
+          "id": 24,
+          "name": "24 Graphic",
+          "title": "无光照图案",
+          "params": {
+            "base_color": [
+              0.48,
+              0.73,
+              0.05
+            ],
+            "specular_roughness": 0.63,
+            "base_metalness": 0.0,
+            "specular_weight": 0.0
+          },
+          "center": [
+            127.5,
+            111.35,
+            78
+          ]
+        }
+      ]
+    },
+    "dimensions": [],
+    "smallCover": "assets/library/64dd468802761ead95972e56-512.webp"
   }
 ];

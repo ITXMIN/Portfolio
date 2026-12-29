@@ -20,6 +20,7 @@
     varying vec2 screenUV;
     uniform sampler2D frame,depthMap,highlights;
     uniform float zNear,zFar,focus,aperture,bloom,spread;
+    uniform int lensSamples;
     uniform vec2 pixel;
     float coc(vec2 p){
       float z=texture2D(depthMap,p).x;
@@ -44,8 +45,9 @@
       float total=1.;
       vec2 dir=vec2(1.,0.);
       for(int i=0;i<24;i++){
+        if(i>=lensSamples)break;
         dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
-        vec2 p=screenUV+dir*pixel*radius*sqrt((float(i)+.5)/24.);
+        vec2 p=screenUV+dir*pixel*radius*sqrt((float(i)+.5)/float(lensSamples));
         float other=coc(p);
         // Reject sharp foreground details when gathering a defocused background.
         float weight=blur>0.?smoothstep(-.25,min(radius,2.),other):1.;
@@ -86,7 +88,7 @@
     screen.add(quad)
     const viewport=new T.Vector4()
     const uniforms={}
-    for(const name of ['frame','depthMap','highlights','cutoff','zNear','zFar','focus','aperture','pixel','bloom','spread']){
+    for(const name of ['frame','depthMap','highlights','cutoff','zNear','zFar','focus','aperture','pixel','bloom','spread','lensSamples']){
       uniforms[name]={value:null}
     }
     const shader=fragmentShader=>new T.Shader({uniforms,vertexShader,fragmentShader,depthWrite:false,depthTest:false})
@@ -103,14 +105,17 @@
         r.getViewport(viewport)
         const w=Math.max(1,viewport.z),h=Math.max(1,viewport.w)
         const type=r.extensions.has('EXT_color_buffer_float')?1016:1009 // half float or byte
-        if(!frame){
-          const samples=w*h<1800000?Math.min(4,r.capabilities.maxSamples):0
+        const budget=view.fineRender===false || mv.clientWidth<=650 || w*h>=1800000
+        const samples=budget?0:Math.min(4,r.capabilities.maxSamples)
+        if(!frame || frame.samples!==samples){
+          frame?.dispose()
           frame=new T.Target(w,h,{type,samples,depthTexture:new T.Depth(w,h)})
           uniforms.frame.value=frame.texture
           uniforms.depthMap.value=frame.depthTexture
         }
         frame.setSize(w,h)
         const u=uniforms
+        u.lensSamples.value=budget?12:24
         u.pixel.value=[1/w,1/h]
         u.zNear.value=camera.near
         u.zFar.value=camera.far
@@ -126,13 +131,19 @@
           r.setRenderTarget(frame)
           r.render(scene,camera)
           if(u.bloom.value>0){
-            const halfW=Math.ceil(w/2),halfH=Math.ceil(h/2)
+            const ratio=budget?4:2
+            const halfW=Math.ceil(w/ratio),halfH=Math.ceil(h/ratio)
+            if(budget)u.spread.value=Math.max(0,u.spread.value-1)
             halo??=new T.Target(halfW,halfH,{type,depthBuffer:false,generateMipmaps:true,minFilter:1008})
             halo.setSize(halfW,halfH)
             quad.material=bright
             r.setRenderTarget(halo)
             r.render(screen,ortho)
             u.highlights.value=halo.texture
+          }else if(halo){
+            halo.dispose()
+            halo=null
+            u.highlights.value=null
           }
           quad.material=final
           r.setRenderTarget(null)

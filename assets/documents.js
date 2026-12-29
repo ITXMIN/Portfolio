@@ -12,6 +12,7 @@
     const card=document.createElement('article')
     card.className='doc-card'
     card.dataset.doc=doc.hash
+    card.dataset.editKey=doc.editKey||doc.hash
     card.innerHTML=`<a class="doc-cover" target="_blank" rel="noopener" tabindex="-1"></a>
       <div class="doc-copy">
         <p><b>PDF</b><span></span></p>
@@ -33,9 +34,10 @@
     }else cover.textContent='PDF'
     // file: links may ignore the download attribute and replace the site.
     if(location.protocol==='file:')card.querySelector('[download]').remove()
-    const url=doc.src.split('/').map(encodeURIComponent).join('/')
+    const url=doc.src.split('/').map(encodeURIComponent).join('/')+(location.protocol==='file:'?'':'?v='+doc.hash)
     for(const a of card.querySelectorAll('a'))a.href=url
     card.querySelector('h3').textContent=doc.name
+    if(doc.name==='3D 查看器支持与 GLB 导出规范')card.querySelector('p b').textContent='PDF · C4D 2027'
     const size=doc.size>=1048576?(doc.size/1048576).toFixed(1)+' MB':Math.ceil(doc.size/1024)+' KB'
     card.querySelector('p span').textContent=doc.pages?doc.pages+' 页 · '+size:size
     list.append(card)

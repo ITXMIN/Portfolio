@@ -26,6 +26,7 @@
     const s=settings.musicSize/100
     const w=document.documentElement.clientWidth,h=innerHeight
     const point=compact && settings.musicDrag!==false && position
+    bar.toggleAttribute('data-placed',!!point)
     const left=point && point.x<.5
     bar.style.flexDirection=compact&&!left?'row-reverse':'row'
     bar.style.transformOrigin=left?'left bottom':'right bottom'

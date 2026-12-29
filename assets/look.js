@@ -233,6 +233,86 @@
       gl_FragColor.rgb=mix(gl_FragColor.rgb,inspectInk,edge*.86);
     }
   `
+  // The r183 transmission pass normally contains opaque objects only. Its
+  // draw hook runs after opaque rendering and before regular alpha blending.
+  function layeredGlass(scene){
+    const T=window.ModelViewerElement?.portfolioThree
+    if(!T?.Target)return
+    const matrix=scene.matrixWorld.clone()
+    let snapshot
+    function render(renderer,items,camera,targets,draw,mipmaps){
+      render.layers=1
+      const source=targets[camera.id]
+      if(!render.enabled || scene.overrideMaterial || items.length<2 || !source ||
+         source.samples || camera.isArrayCamera || renderer.xr.isPresenting)return false
+      // Allocate layers nearest first, then draw in Three's back-to-front order.
+      // At the pass limit only the farthest panes share a capture.
+      const groups=[[]], bounds=[]
+      const maxLayers=render.fine?4:2
+      matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      for(let k=items.length-1;k>=0;k--){
+        const item=items[k]
+        if(groups.length===maxLayers){
+          groups[groups.length-1].push(item)
+          continue
+        }
+        const {object,geometry}=item
+        if(!geometry.boundingBox)geometry.computeBoundingBox()
+        const box=geometry.boundingBox.clone().applyMatrix4(object.matrixWorld).applyMatrix4(matrix)
+        // Only projected X/Y overlap matters. Separated panes never share Z.
+        if(bounds.some(other=>
+          other.min.x<=box.max.x && other.max.x>=box.min.x &&
+          other.min.y<=box.max.y && other.max.y>=box.min.y)){
+          groups.push([])
+          bounds.length=0
+        }
+        groups[groups.length-1].push(item)
+        bounds.push(box)
+      }
+      if(groups.length===1)return false
+      groups.reverse()
+      for(const group of groups)group.reverse()
+      render.layers=groups.length
+      const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+      const tone=renderer.toneMapping
+      snapshot??=new T.Target(source.width,source.height,{
+        type:source.texture.type,colorSpace:source.texture.colorSpace,
+        minFilter:source.texture.minFilter,generateMipmaps:true,depthBuffer:false
+      })
+      snapshot.setSize(source.width,source.height)
+      renderer.initRenderTarget(snapshot)
+      for(let i=0;i<groups.length;i++){
+        draw(groups[i],scene,camera)
+        if(i===groups.length-1)break
+        try{
+          // Read the previous layer from a separate texture. Keep the original
+          // opaque depth buffer so foreground objects still occlude the glass.
+          renderer.copyTextureToTexture(source.texture,snapshot.texture)
+          renderer.setRenderTarget(source)
+          targets[camera.id]=snapshot
+          renderer.toneMapping=0
+          draw(groups[i],scene,camera)
+          mipmaps(source)
+        }finally{
+          renderer.toneMapping=tone
+          targets[camera.id]=source
+          renderer.setRenderTarget(target,face,level)
+        }
+      }
+      return true
+    }
+    scene.portfolioTransmission=render
+    return {
+      update(lit,fine){
+        render.enabled=lit
+        render.fine=fine
+      },
+      dispose(){
+        snapshot?.dispose()
+        if(scene.portfolioTransmission===render)delete scene.portfolioTransmission
+      }
+    }
+  }
   // r183 clears the transmission buffer to half-opaque white when the canvas
   // has no background. Recover the uncovered area for the CSS backdrop.
   function clearGlass(shader,quality){
@@ -272,6 +352,204 @@
       #endif
     `)
   }
+  // Reflection cards are incident light, before Fresnel, tint, AO and tone mapping.
+  function surfaceLight(shader,lights,probe){
+    Object.assign(shader.uniforms,lights)
+    let uniforms='uniform float studioMetal, studioSurface;\nuniform bool studioFine;\n'
+    if(probe){
+      Object.assign(shader.uniforms,probe.uniforms)
+      uniforms+='uniform samplerCube studioLocal;\nuniform mat4 viewToProbe;\nuniform float probeRadius;\n'
+    }
+    shader.fragmentShader=uniforms+shader.fragmentShader
+    .replace('#include <lights_physical_fragment>',`
+      #include <lights_physical_fragment>
+      // Three already filters geometric edges. Limit the extra variance to
+      // undersampled normal-map detail on glossy surfaces.
+      #if defined(USE_NORMALMAP) || defined(USE_BUMPMAP)
+        vec3 detailN = normal - nonPerturbedNormal;
+        vec3 dxN = dFdx(detailN), dyN = dFdy(detailN);
+        float varianceN = min(0.0025,0.032*(dot(dxN,dxN)+dot(dyN,dyN)));
+        if(studioFine && material.roughness<0.5){
+          float aaWeight = saturate(mix(studioSurface,studioMetal,metalnessFactor));
+          float gloss = pow4(material.roughness);
+          material.roughness = sqrt(sqrt(gloss + aaWeight*varianceN*(1.0-smoothstep(0.28,0.5,material.roughness))));
+        }
+      #endif
+    `)
+    .replace('#include <lights_fragment_maps>',`
+      #include <lights_fragment_maps>
+      #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_CUBE_UV ) && defined( STANDARD )
+        float rMetal = material.roughness;
+        float wMetal = studioMetal * metalnessFactor * (1.0 - smoothstep(0.35,0.94,rMetal));
+        vec3 mirrorRay = reflect(-geometryViewDir, geometryNormal);
+        vec3 dirMetal = envMapRotation * inverseTransformDirection(mirrorRay, viewMatrix);
+        // Feather the light edges both for rough metal and for fine normal maps.
+        float spread = min(0.65,0.035 + 1.55*rMetal*rMetal + 0.45*length(fwidth(dirMetal)));
+        float wSurface = studioSurface * (1.0-metalnessFactor);
+        if (wMetal + wSurface > 0.0) {
+          float strip = 1.0 - smoothstep(0.04,0.10+spread,abs(dot(dirMetal,vec3(0.906,0.0,0.423))));
+          float rim = 1.0 - smoothstep(0.015,0.055+spread,abs(dot(dirMetal,vec3(-0.5,0.0,0.866))));
+          float band = 1.0 - smoothstep(0.06,0.22+spread,abs(dirMetal.y+0.18));
+          float span = 1.0 - smoothstep(0.4,0.79+spread,abs(dirMetal.y));
+          vec3 cards = vec3(0.92,0.96,1.0)*(0.13 + 0.42*band + 1.75*strip*span)
+                     + vec3(1.0,0.92,0.81)*(0.83*rim*span);
+          // For dielectrics keep the reflection neutral and let the material
+          // determine the Fresnel response. No diffuse fill through glass.
+          float windowHeight = 1.0-smoothstep(0.24,0.44+spread,abs(dirMetal.y-0.17));
+          vec3 edgeLight = vec3((2.3*strip + 1.4*rim)*windowHeight);
+          #ifdef USE_TRANSMISSION
+            // A wider highlight reads on frosted glass, while smooth covers
+            // retain a clear face and a stronger glancing reflection.
+            float frost = smoothstep(0.16,0.34,rMetal);
+            float grazingView = 1.0-saturate(dot(geometryNormal,geometryViewDir));
+            edgeLight = mix(0.34*edgeLight,vec3(0.14+0.82*band+2.6*strip+1.1*rim)*span,frost)
+                      + vec3(grazingView*grazingView*(0.48+0.65*strip));
+          #else
+            vec3 nStudio = envMapRotation * inverseTransformDirection(geometryNormal,viewMatrix);
+            float bounce = saturate(dot(nStudio,vec3(0.75,0.22,-0.62))*0.58+0.42);
+            iblIrradiance += vec3(0.965,0.982,1.0)*wSurface*envMapIntensity*(0.035+0.29*bounce);
+          #endif
+          float polish = 1.0-smoothstep(0.20,0.82,rMetal);
+          radiance += (wMetal*cards + wSurface*polish*edgeLight)*envMapIntensity/(1.0+4.5*spread);
+          #ifdef USE_CLEARCOAT
+            vec3 coatRay = reflect(-geometryViewDir, geometryClearcoatNormal);
+            vec3 coatDir = envMapRotation * inverseTransformDirection(coatRay,viewMatrix);
+            float coatBlur = material.clearcoatRoughness*material.clearcoatRoughness;
+            float contour = abs(dot(coatDir,vec3(0.906,0.0,0.423)));
+            float glossCard = 1.0-smoothstep(0.025,0.085+coatBlur,contour);
+            glossCard *= 1.0-smoothstep(0.22,0.41+coatBlur,abs(coatDir.y-0.17));
+            clearcoatRadiance += vec3(studioSurface*envMapIntensity*glossCard*1.6/(1.0+9.0*coatBlur));
+          #endif
+          ${probe?`
+          if(probeRadius>0.0){
+            // Parallax correction on a sphere around the reflecting part.
+            vec3 pos = (viewToProbe * vec4(-vViewPosition,1.)).xyz / probeRadius;
+            vec3 ray = normalize(mat3(viewToProbe) * mirrorRay);
+            float b = dot(pos,ray);
+            float t = sqrt(max(0.0,1.0-dot(pos,pos)+b*b))-b;
+            vec4 sampleLocal = textureLod(studioLocal, pos + ray*t, clamp(7.0+log2(max(0.008,rMetal*rMetal)),0.0,7.0));
+            // Retain some of the studio fill where the imported floor is dark.
+            float weight = min(1.0,wMetal) * (1.0-smoothstep(0.08,0.68,rMetal));
+            // Transparent black gives premultiplied coverage through mip levels.
+            radiance = radiance*(1.0-weight*sampleLocal.a) + weight*sampleLocal.rgb;
+          }` : ''}
+        }
+      #endif
+    `)
+  }
+  const isMetal=m=>m.isMeshStandardMaterial && m.metalness>0 && !m.transparent && !(m.transmission>0)
+  // One cached local cubemap for small still-life scenes with an isolated metal part.
+  // Keep animation, large scenes and mobile viewers on the single-pass HDR path.
+  function localReflection(mv,scene,meshes){
+    const T=window.ModelViewerElement?.portfolioThree
+    if(!T?.CubeCamera || mv.clientWidth<=650 || mv.availableAnimations?.length ||
+       meshes.length<2 || meshes.length>32 || !scene.target)return
+    let count=0
+    const metals=[]
+    for(const [mesh,mat,g] of meshes){
+      if(Array.isArray(mat) || mesh.isSkinnedMesh || mesh.isInstancedMesh || mesh.morphTargetInfluences)return
+      count+=(g.index||g.attributes.position).count
+      if(count>300000)return
+      if(mesh.visible && mat.visible && isMetal(mat) && !mat.metalnessMap && mat.metalness>=.7 && mat.roughness<.68)metals.push(mesh)
+    }
+    if(metals.length!==1)return
+    const part=metals[0], stage=new T.Scene()
+    scene.updateMatrixWorld(true)
+    const inverse=scene.target.matrixWorld.clone().invert()
+    const bounds=mesh=>{
+      if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
+      return mesh.geometry.boundingBox.clone().applyMatrix4(inverse.clone().multiply(mesh.matrixWorld))
+    }
+    const box=bounds(part), center=box.getCenter(scene.size.clone())
+    const diameter=box.getSize(scene.size.clone()).length()
+    if(!(diameter>0))return
+    let radius=Infinity
+    for(const [mesh,mat,g] of meshes){
+      if(mesh===part || !mesh.visible || !mat.visible || mat.transparent || mat.transmission>0)continue
+      const copy=new T.Mesh(g,mat)
+      copy.matrixAutoUpdate=false
+      copy.matrix.multiplyMatrices(inverse,mesh.matrixWorld)
+      stage.add(copy)
+      const other=bounds(mesh)
+      if(!other.containsPoint(center) && other.getSize(scene.size.clone()).length()<diameter*4)
+        radius=Math.min(radius,other.getCenter(scene.size.clone()).distanceTo(center))
+    }
+    if(!stage.children.length)return
+    radius=Math.max(.65*diameter,Math.min(radius,diameter*2))
+    const sun=new T.Sun()
+    stage.add(sun,sun.target)
+    const target=new T.CubeTarget(128,{type:1016,generateMipmaps:true,minFilter:1008})
+    const cube=new T.CubeCamera(diameter*.002,Math.max(diameter,scene.size.length())*3,target)
+    cube.position.copy(center)
+    const matrix=inverse.clone(), toCenter=inverse.clone().makeTranslation(-center.x,-center.y,-center.z)
+    const uniforms={studioLocal:{value:null},viewToProbe:{value:matrix},probeRadius:{value:0}}
+    const before=scene.onBeforeRender
+    let enabled=false,failed=false,last='',timer,dirty=true
+    function pre(renderer,world,camera,...rest){
+      before.call(this,renderer,world,camera,...rest)
+      if(!enabled || failed || world.overrideMaterial || !scene.environment)return
+      matrix.copy(scene.target.matrixWorld).invert().premultiply(toCenter).multiply(camera.matrixWorld)
+      const keyLight=scene.target.children.find(o=>o.name==='Portfolio key light' && o.visible)
+      const key=[scene.environment.uuid,mv.hdrOffset,scene.environmentIntensity,keyLight?.intensity].join('/')
+      if(key!==last){
+        const first=!last
+        last=key
+        clearTimeout(timer)
+        // Preserve the last capture while the user drags a lighting slider.
+        dirty=first
+        if(!first)timer=setTimeout(()=>{dirty=true;scene.queueRender()},140)
+      }
+      if(!dirty)return
+      dirty=false
+      if(!renderer.extensions.has('EXT_color_buffer_float')){failed=true;return}
+      stage.environment=scene.environment
+      stage.environmentRotation.y=mv.hdrOffset||0
+      stage.environmentIntensity=scene.environmentIntensity
+      sun.visible=!!keyLight
+      if(keyLight){
+        sun.position.copy(keyLight.position)
+        sun.target.position.copy(keyLight.target.position)
+        sun.color.copy(keyLight.color)
+        sun.intensity=keyLight.intensity
+      }
+      const color=renderer.getClearColor(sun.color.clone()),alpha=renderer.getClearAlpha()
+      const auto=renderer.autoClear, prior=renderer.getRenderTarget(), xr=renderer.xr.enabled
+      try{
+        renderer.autoClear=true
+        renderer.setClearColor(0,0)
+        cube.update(renderer,stage)
+        uniforms.studioLocal.value=target.texture
+        uniforms.probeRadius.value=radius
+      }catch(error){
+        failed=true
+        uniforms.probeRadius.value=0
+        console.warn('局部反射不可用，已保留 HDR 反射',error)
+      }finally{
+        renderer.xr.enabled=xr
+        renderer.setRenderTarget(prior)
+        renderer.setClearColor(color,alpha)
+        renderer.autoClear=auto
+      }
+    }
+    scene.onBeforeRender=pre
+    return {material:part.material,uniforms,
+      update(on){
+        enabled=on
+        if(!on){
+          clearTimeout(timer)
+          last=''
+          uniforms.probeRadius.value=0
+        }
+      },
+      dispose(){
+        enabled=false
+        clearTimeout(timer)
+        if(scene.onBeforeRender===pre)scene.onBeforeRender=before
+        target.dispose()
+        sun.dispose()
+      }
+    }
+  }
   function inspector(mv,scene,change) {
     const stage=mv.parentElement
     const meshes=[]
@@ -280,6 +558,20 @@
     })
     const materials=new Set(meshes.flatMap(([,mat])=>mat))
     const quality={value:true}, samplers=new Map()
+    const lightSettings={studioMetal:{value:1},studioSurface:{value:1},studioFine:quality}
+    const shaded=new Map(), probe=localReflection(mv,scene,meshes)
+    function addLighting(mat,src){
+      if(!src.isMeshStandardMaterial)return
+      const local=probe?.material===src?probe:null
+      const compile=mat.onBeforeCompile, key=mat.customProgramCacheKey()
+      mat.customProgramCacheKey=()=>key+(local?'-studio-local':'-studio')
+      mat.onBeforeCompile=function(shader,renderer){
+        compile.call(this,shader,renderer)
+        surfaceLight(shader,lightSettings,local)
+      }
+    }
+    const ground=window.createGroundLight?.(mv,scene,meshes)
+    mv.portfolioGround=ground
     // C4D can export 4K maps with plain LINEAR minification. Without mipmaps
     // subpixel normal/roughness detail turns into moving specular sparkles.
     const linear=1006, trilinear=1008 // Three.LinearFilter, LinearMipmapLinearFilter
@@ -310,8 +602,9 @@
     let pending=false
     const copies=new Map(), fronts=new Map(), glass=new Map()
     const body=mv.closest('[data-sentinel]')&&[...materials].find(m=>m.name==='material')
+    // Keep the painted body unlit, but use the same display transform as the scene.
     const original=body&&new window.ModelViewerElement.portfolioThree.Basic({
-      map:body.map,color:body.color,side:body.side,toneMapped:false
+      map:body.map,color:body.color,side:body.side,toneMapped:true
     })
     const expanded=new Map(), wire={value:false}, quads={value:false}
     const mode={value:2}, ink={value:[.76,1,.21]}
@@ -328,6 +621,9 @@
         shader.uniforms.inspectWire=wire
         shader.uniforms.inspectQuads=quads
         shader.uniforms.inspectMode=mode
+        // The alpha inspection pass draws opaque, but should still read
+        // coverage from the original MASK / BLEND material before clipping.
+        shader.uniforms.inspectCoverage={value:!!(src.transparent||src.alphaTest>0||src.alphaHash)}
         shader.uniforms.inspectInk=ink
         shader.vertexShader=vertex+'uniform bool inspectQuads; attribute vec3 hideEdges;\n'+shader.vertexShader.replace('#include <project_vertex>',`
           edgeCoord=vec3(0.);
@@ -341,23 +637,22 @@
           #endif
           #include <project_vertex>
         `)
-        shader.fragmentShader=vertex+'uniform float uvScale; uniform sampler2D uvChart; uniform bool inspectWire; uniform int inspectMode; uniform vec3 inspectInk;\n'+shader.fragmentShader
+        shader.fragmentShader=vertex+'uniform float uvScale; uniform sampler2D uvChart; uniform bool inspectWire; uniform bool inspectCoverage; uniform int inspectMode; uniform vec3 inspectInk;\n'+shader.fragmentShader
           .replace('#include <alphatest_fragment>', 'if(inspectMode!=7){\n#include <alphatest_fragment>\n}')
           .replace('#include <opaque_fragment>', `
-            #ifdef OPAQUE
-              float inspectAlpha=1.;
-            #else
-              float inspectAlpha=diffuseColor.a;
-            #endif
+            float inspectAlpha=inspectCoverage ? diffuseColor.a : 1.;
             #include <opaque_fragment>
           `)
           .replace('#include <dithering_fragment>',code)
       }
+      addLighting(mat,src)
       copies.set(src,mat)
       return mat
     }
     const all=[...materials], lit=all.filter(m=>m.isMeshStandardMaterial)
     const glassMats=lit.filter(m=>m.transmission>0)
+    const layers=glassMats.length && meshes.filter(([,m])=>
+      Array.isArray(m)?m.some(s=>s.transmission>0):m.transmission>0).length>1?layeredGlass(scene):null
     const available={
       pbr:lit.length,transmission:glassMats.length,
       volume:glassMats.some(m=>Number.isFinite(m.attenuationDistance)&&m.attenuationDistance>0),
@@ -476,18 +771,33 @@
     const cleanup=new MutationObserver(()=>{
       if(mv.isConnected&&panel.isConnected)return
       cleanup.disconnect()
+      ground?.dispose()
+      probe?.dispose()
+      layers?.dispose()
+      delete mv.portfolioGround
       filterTextures(false)
       window.applyViewerFX(mv,null)
       original?.dispose()
       chart.value?.dispose()
       for(const [mesh,src,geometry] of meshes){mesh.material=src;mesh.geometry=geometry}
       for(const g of expanded.values())g.dispose()
-      for(const mat of [...copies.values(),...fronts.values(),...glass.values()])mat.dispose()
+      for(const mat of [...copies.values(),...fronts.values(),...glass.values(),...shaded.values()])mat.dispose()
       panel.remove()
     })
     cleanup.observe(document.body,{subtree:true,childList:true})
     return view=>{
       latest=view
+      ground?.update(view)
+      const lit=view.channel==='final'||view.channel==='raw'
+      layers?.update(lit,view.fineRender!==false)
+      const strength=v=>lit?Math.max(0,Math.min(2,Number(v??1))):0
+      const metal=strength(view.metalBoost), surface=strength(view.surfaceBoost)
+      probe?.update(metal>0 && view.fineRender!==false && mv.clientWidth>650)
+      if(lightSettings.studioMetal.value!==metal || lightSettings.studioSurface.value!==surface){
+        lightSettings.studioMetal.value=metal
+        lightSettings.studioSurface.value=surface
+        scene.queueRender()
+      }
       window.applyViewerFX(mv,view)
       scaleBar.hidden=view.channel!=='uv'
       if(scale.value!==view.uvScale){
@@ -548,11 +858,22 @@
           src=glass.get(src)
         }
         if(mode.value<2&&!wire.value){
+          if(src.isMeshStandardMaterial){
+            if(!shaded.has(src)){
+              const mat=src.clone()
+              mat.onBeforeCompile=src.onBeforeCompile
+              mat.customProgramCacheKey=()=>src.customProgramCacheKey()
+              addLighting(mat,src)
+              shaded.set(src,mat)
+            }
+            const mat=shaded.get(src), side=view.singleSide?0:src.side
+            if(mat.side!==side){mat.side=side;mat.needsUpdate=true}
+            return mat
+          }
           if(!view.singleSide||src.side===0)return src
           if(!fronts.has(src)){
             const front=src.clone()
             front.side=0
-              if(src.onBeforeCompile===compileGlass)front.onBeforeCompile=compileGlass
             fronts.set(src,front)
           }
           return fronts.get(src)
@@ -562,6 +883,7 @@
           mat.side=view.singleSide?0:src.side
           mat.wireframe=false
           mat.transparent=mode.value===7?false:src.transparent
+          mat.depthWrite=mode.value===7?true:src.depthWrite
           mat.needsUpdate=true
         }
         return mat

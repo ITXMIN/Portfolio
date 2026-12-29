@@ -42,6 +42,13 @@
     <div id="about-quick" hidden></div>
     <textarea rows="3" id="part-text" aria-label="部件文字"></textarea>
     <label id="flow-label" hidden><input type="checkbox" id="flow-mode"> 自动排版</label>
+    <div id="lab-fields" hidden>
+      <small>展厅初始设置按宽窄屏保存。展台内的临时对照不会改动其他模型。</small>
+      <label>默认版本<select name="edition"><option value="full">含 AO 和无光照</option><option value="raw">原工程</option></select></label>
+      <label>起始镜头<select name="start"><option value="0">全景</option><option value="glass">透射对照</option></select></label>
+      <label>环境光<select name="env"><option value="umbrella">白伞棚灯</option><option value="workshop">画室</option><option value="neutral">中性光</option></select></label>
+      <label><input type="checkbox" name="fineRender"> 精细渲染</label>
+    </div>
     <div id="model-source" hidden>
       <input id="model-file" type="file" accept=".glb,model/gltf-binary" hidden>
       <button id="import-model">选择本地 GLB</button>
@@ -55,6 +62,10 @@
       <label>旋转 HDR<input type="range" name="rotationHDR" min="0" max="360" step="1"><output></output></label>
       <label>光照强度<input type="range" name="intensityHDR" min="0" max="4" step="0.05"><output></output></label>
       <label>曝光<input type="range" name="exposure" min="0.1" max="3" step="0.05"><output></output></label>
+      <label>投影方式<select name="groundMode"><option value="auto">自动识别地面</option><option value="mesh">模型内投影</option><option value="base">仅底部阴影</option></select></label>
+      <label title="只增强金属区域的反射。调至 0 使用原始环境反射。">金属反射<input type="range" name="metalBoost" min="0" max="2" step="0.05"><output></output></label>
+      <label title="调节非金属表面的柔光、玻璃和清漆高光">材质补光<input type="range" name="surfaceBoost" min="0" max="2" step="0.05"><output></output></label>
+      <label>主光强度<input type="range" name="keyLight" min="0" max="5" step="0.05"><output></output></label>
       <label>阴影强度<input type="range" name="shadow" min="0" max="2" step="0.05"><output></output></label>
       <label>柔和度<input type="range" name="softness" min="0" max="1" step="0.05"><output></output></label>
       <label hidden class="body-mode">原版配色<input type="checkbox" name="originalBody"></label>
@@ -72,7 +83,7 @@
       <label>自动旋转<input type="checkbox" name="spin"></label>
       <label>初始角度<input type="range" name="angle" min="0" max="359"><output></output></label>
       <label>初始距离<input type="number" name="distance" step="any" min="0" required><span>%</span></label>
-      <label>色调映射<select name="tone"><option value="linear">LookDev · 线性</option><option value="auto">原始默认</option><option value="aces">ACES</option></select></label>
+      <label>色调映射<select name="tone"><option value="aces">ACES · 默认</option><option value="linear">LookDev · 线性</option><option value="auto">中性 · 保留高光</option><option value="agx">AgX · 柔和高光</option></select></label>
       <label>显示通道<select name="channel">${window.lookGroups.map(([group,items])=>items.length?'<optgroup label="'+group+'">'+items.map(([k,v,,param,,approx])=>'<option value="'+k+'">'+v+(approx?' ≈':'')+(param?' · '+param:'')+'</option>').join('')+'</optgroup>':'').join('')}</select></label>
       <label>UV 棋盘缩放<input type="range" name="uvScale" min="0.1" max="4" step="0.05"><output></output></label>
       <label>叠加线框<input type="checkbox" name="wire"></label>
@@ -241,13 +252,14 @@
    contrast:{exposure:.9,shadow:1.45,softness:.25}
  }
  const hdrZero=70
+ const defaultTone='aces'
  const fxDefaults={fineRender:true,dof:false,focusOffset:0,dofStrength:1,bloom:false,bloomStrength:.55,bloomThreshold:.7,bloomRadius:1.5}
- const modelKeys=['playClip','clip','focusOffset','originalBody']
- const viewerKeys=[...Object.keys(fxDefaults).filter(k=>k!=='focusOffset'),'rotationHDR','intensityHDR','relativeHDR','exposure','shadow','softness','lighting','backdrop','tone','channel','uvScale','wire','wireType','wireColor','singleSide','spin','showTimeline']
+ const modelKeys=['playClip','clip','focusOffset','originalBody','groundMode']
+ const viewerKeys=[...Object.keys(fxDefaults).filter(k=>k!=='focusOffset'),'rotationHDR','intensityHDR','metalBoost','surfaceBoost','relativeHDR','exposure','keyLight','shadow','softness','lighting','backdrop','tone','channel','uvScale','wire','wireType','wireColor','singleSide','spin','showTimeline']
  let viewerPreview={}
  
  function modelConfig(c){
-   const v={...fxDefaults,originalBody:true,spin:true,angle:335,distance:105,backdrop:'#767676',tone:'linear',channel:'final',uvScale:1,wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
+   const v={...fxDefaults,metalBoost:1,surfaceBoost:1,groundMode:'auto',keyLight:2.4,originalBody:true,spin:true,angle:335,distance:105,backdrop:'#767676',tone:defaultTone,channel:'final',uvScale:1,wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
    // Older saved angles were absolute, including explicit 0°.
    if(c.modelView?.rotationHDR!=null&&!v.relativeHDR)v.rotationHDR=(v.rotationHDR-hdrZero+360)%360
    v.relativeHDR=true
@@ -260,7 +272,8 @@
    selected=[...nodes.keys()].find(k=>k.endsWith(':model'))
    focusPart()
    nodes.get(selected)?.el.scrollIntoView({block:'center'})
-   $('#model-source').scrollIntoView({block:'nearest'})
+   const settings=labFields.hidden?$('#model-source'):labFields
+   settings.scrollIntoView({block:'nearest'})
  }
  function updateModelSource(id,value){
    setProjectModel(id,value)
@@ -348,8 +361,8 @@
    scene.queueRender()
    return true
  }
- const lightNames=['rotationHDR','intensityHDR','exposure','shadow','softness']
- const units={focusOffset:'%',uvScale:'×',rotationHDR:'°',intensityHDR:'×',angle:'°',distance:'%'}
+ const lightNames=['rotationHDR','intensityHDR','metalBoost','surfaceBoost','exposure','tone','groundMode','keyLight','shadow','softness']
+ const units={focusOffset:'%',uvScale:'×',rotationHDR:'°',intensityHDR:'×',metalBoost:'×',surfaceBoost:'×',angle:'°',distance:'%'}
  function lightValue(input){
    return (input.step==='0.05'?Number(input.value).toFixed(2):input.value)+(units[input.name]||'')
  }
@@ -526,8 +539,11 @@
      reset.before(select)
      for(const name of lightNames){
        const label=modelFields.querySelector('[name="'+name+'"]').parentElement.cloneNode(true)
-       const input=label.querySelector('input')
-       input.oninput=()=>changeLight(el,{[name]:input.valueAsNumber})
+       const input=label.querySelector('input,select')
+       if(input.tagName==='SELECT'){
+         input.style.cssText='grid-column:2/-1;width:100%'
+         input.onchange=()=>changeLight(el,{[name]:input.value})
+       }else input.oninput=()=>changeLight(el,{[name]:input.valueAsNumber})
        sheet.append(label)
      }
      const effects=document.createElement('button')
@@ -567,10 +583,12 @@
        const active=panels.find(([,tab])=>!tab.hidden)
        if(e.key==='Escape'&&active){e.stopPropagation();show(null);active[0].focus()}
      }
-     reset.onclick=()=>changeLight(el,{rotationHDR:0,intensityHDR:1,...presets[modelConfigFor(el).lighting]})
+     reset.onclick=()=>changeLight(el,{rotationHDR:0,intensityHDR:1,metalBoost:1,surfaceBoost:1,keyLight:2.4,groundMode:'auto',tone:defaultTone,...presets[modelConfigFor(el).lighting]})
      el.querySelector('.model-stage').append(box)
    }
    box.querySelector('[name=lighting]').value=view.lighting
+   box.querySelector('[name=groundMode]').value=view.groundMode
+   box.querySelector('[name=tone]').value=view.tone
    box.querySelector('[name=backdrop]').value=view.backdrop
    box.querySelector('.fx-final').hidden=view.channel==='final'&&!view.wire
    box.querySelector('.body-mode').hidden=!el.hasAttribute('data-sentinel')
@@ -645,10 +663,9 @@
      mv.lightBound=true
      freeZoom(mv)
      const refreshLight=()=>setLight(mv,modelConfigFor(el))
-     mv.addEventListener('load',()=>window.applyLook(mv,modelConfigFor(el),delta=>changeLight(el,delta)))
+     mv.addEventListener('load',()=>configureModel(el,{modelView:modelConfigFor(el)},true))
      mv.addEventListener('environment-change',refreshLight)
      for(const event of ['play','pause'])mv.addEventListener(event,()=>updateSpin(el))
-     mv.addEventListener('load',()=>{refreshLight();syncClips(el,modelConfigFor(el));updateSpin(el)})
    }
    if(!mv.loaded)mv.toneMapping=view.tone
    window.applyLook(mv,view,delta=>changeLight(el,delta))
@@ -656,9 +673,15 @@
    const supported=setLight(mv,view)
    for(const input of box.querySelectorAll('[name=rotationHDR],[name=intensityHDR]'))input.disabled=!supported
    if(mv.dataset.lighting!==view.lighting)environment(mv,view.lighting)
-   mv.setAttribute('exposure',view.exposure)
-   mv.setAttribute('shadow-intensity',view.shadow)
-   mv.setAttribute('shadow-softness',view.softness)
+   if(mv.exposure!==view.exposure)mv.exposure=view.exposure
+   const meshMode=!!mv.portfolioGround?.activeMode
+   const auto=box.querySelector('[name=groundMode] option')
+   const label=mv.portfolioGround?.floor?'自动 · 模型内投影':'自动 · 底部阴影'
+   if(auto.textContent!==label)auto.textContent=label
+   box.querySelector('[name=keyLight]').closest('label').hidden=!meshMode
+   const baseShadow=meshMode&&!mv.portfolioGround.contact?0:view.shadow
+   if(mv.shadowIntensity!==baseShadow)mv.shadowIntensity=baseShadow
+   if(!meshMode && mv.shadowSoftness!==view.softness)mv.shadowSoftness=view.softness
    updateSpin(el)
    if(lightOnly)return
    const distance=Number(view.distance)>0?Number(view.distance):105
@@ -704,8 +727,15 @@
    change({modelView:{...modelConfig(state(selected)),...preset,[input.name]:value}})
    modelInputs(state(selected))
  }
+ const labFields=$('#lab-fields')
+ labFields.onchange=e=>change({lab:{...state(selected).lab,[e.target.name]:e.target.type==='checkbox'?e.target.checked:e.target.value}})
  function update(el,id){
    const c=state(id)
+   if(el.matches('.material-studio')){
+     const work=features.get(+detail.dataset.project)
+     if(!el.configure)window.mountMaterialStudio(el,work,{environment,setLight})
+     el.configure(c.lab||{})
+   }
    if(el.matches('.sentinel-viewer'))configureModel(el,c)
    if(el.id==='about-art'){
      const img=el.querySelector('img'),src=aboutSrc(c)
@@ -754,7 +784,16 @@
      }
    }
    const video=selected.endsWith(':video')
-   const model=selected.endsWith(':model')
+   labFields.hidden=!item.el.matches('.material-studio')
+   if(!labFields.hidden){
+     const start=labFields.querySelector('[name=start]')
+     const samples=features.get(+detail.dataset.project).studio.samples
+     start.length=2
+     for(const s of samples)start.add(new Option(String(s.id).padStart(2,'0')+' '+s.title,s.id))
+     for(const input of labFields.querySelectorAll('select'))input.value=c.lab?.[input.name]??input.options[0].value
+     labFields.querySelector('input').checked=c.lab?.fineRender!==false
+   }
+   const model=selected.endsWith(':model')&&labFields.hidden
    $('#model-source').hidden=!model
    if(model){
      const source=projectRecord(+detail.dataset.project).model||''
@@ -927,7 +966,8 @@
    chooseVideo.hidden=!detail.open
    modelButton.hidden=!detail.open
    if(detail.open){
-     modelButton.textContent=projectRecord(+detail.dataset.project).model?'编辑模型与灯光':'＋ 添加模型'
+     const lab=!!features.get(+detail.dataset.project)?.studio
+     modelButton.textContent=lab?'编辑材质展厅':projectRecord(+detail.dataset.project).model?'编辑模型与灯光':'＋ 添加模型'
      chooseVideo.textContent=projectRecord(+detail.dataset.project).bili?'编辑视频':'＋ 添加视频'
      one('gallery','项目图集','.case-layout:not([hidden]) .gallery')
      one('title','项目标题','#feature:not([hidden]) h2,.case-layout:not([hidden]) #name',true)
@@ -937,15 +977,16 @@
      one('palette','项目配色','.sort-copy .swatches,.case-layout:not([hidden]) .swatches,.chips')
      one('credit','制作信息','.sort-copy #credit,.case-layout:not([hidden]) #credit')
      one('video',$('#project-video video')?'视频（本地）':'视频（B 站）','#project-video',true)
-     one('model','3D 查看器','#project-media .viewer',true)
+     one('model',lab?'材质展厅':'3D 查看器','#project-media .viewer',true)
      one('actions','项目翻页','.case-foot')
      host.querySelectorAll('#feature figure').forEach((el,i)=>add('image'+(el.dataset.originalIndex??i),'图片 '+(Number(el.dataset.originalIndex??i)+1),el))
      host.querySelectorAll('#feature [data-mq],#feature h3,#feature figcaption,.case-layout:not([hidden]) h3').forEach((el,i)=>add('caption'+(el.dataset.originalCaption??i),el.textContent,el))
    }else if(host.id==='documents'){
      one('title','文档标题','h2')
      host.querySelectorAll('.doc-card').forEach((el,i)=>{
-       add('card-'+el.dataset.doc,'文档卡片 '+(i+1),el,true)
-       add('label-'+el.dataset.doc,'文档名称 '+(i+1),el.querySelector('h3'))
+       const key=el.dataset.editKey||el.dataset.doc
+       add('card-'+key,'文档卡片 '+(i+1),el,true)
+       add('label-'+key,'文档名称 '+(i+1),el.querySelector('h3'))
      })
    }else if(host.id==='arcade'){
      one('title','游戏标题','h2')
