@@ -4,6 +4,104 @@ window.portfolioViewport=function(mv,scene,invalidate){
   const root=mv.closest('.viewer')
   const panel=root?.querySelector('.scene-tree')
   if(!panel)return
+  const lab=root.classList.contains('material-studio')
+  const monitor=document.createElement('div')
+  monitor.className='viewer-monitor'
+  monitor.innerHTML=`<span class="hdr-loading" role="status">HDR 加载中</span>
+    <button type="button" class="hdr-retry">HDR 未加载 · 重试</button>
+    <div class="view-stats" hidden>
+      <div><strong></strong><span></span></div>
+      <div><span></span><span></span></div>
+    </div>`
+  monitor.querySelector('button').onclick=()=>mv.retryEnvironment?.()
+  const stats=monitor.querySelector('.view-stats')
+  const [fps,size,calls,triangles]=stats.querySelectorAll('strong,span')
+  mv.parentElement.append(monitor)
+  // Sample the model's main render, including its glass passes. The scene
+  // callback runs before optional fullscreen effects reset renderer.info.
+  const previous=scene.onAfterRender
+  const viewport=new window.ModelViewerElement.portfolioThree.Vector4()
+  const number=new Intl.NumberFormat('en-US')
+  let frames=0,since=0,last=0,idleTimer,qualityTimer,adaptive=false
+  let drawCount=0,triangleCount=0
+  function publish(){
+    size.textContent=viewport.z+' × '+viewport.w
+    calls.textContent='绘制 '+number.format(drawCount)
+    triangles.textContent='三角形 '+number.format(triangleCount)
+  }
+  function idle(){
+    if(performance.now()-last<500){
+      idleTimer=setTimeout(idle,510-(performance.now()-last))
+      return
+    }
+    idleTimer=0
+    fps.textContent='静止'
+    publish()
+    frames=since=0
+  }
+  function after(renderer,world,camera,...rest){
+    previous.call(this,renderer,world,camera,...rest)
+    if(stats.hidden||camera!==scene.camera||world.overrideMaterial)return
+    const now=performance.now()
+    last=now
+    renderer.getCurrentViewport(viewport)
+    drawCount=renderer.info.render.calls
+    triangleCount=renderer.info.render.triangles
+    if(!idleTimer)idleTimer=setTimeout(idle,520)
+    const dt=now-since
+    if(since)frames++
+    if(since && dt<350)return
+    fps.textContent=since?Math.round(1000*frames/dt)+' FPS':'采样中'
+    frames=0
+    since=now
+    publish()
+  }
+  scene.onAfterRender=after
+  function fullQuality(){
+    clearTimeout(qualityTimer)
+    if(!scene.portfolioInteracting)return
+    delete scene.portfolioInteracting
+    scene.queueRender()
+  }
+  function motion(){
+    if(!adaptive)return
+    scene.portfolioInteracting=true
+    clearTimeout(qualityTimer)
+    qualityTimer=setTimeout(fullQuality,220)
+  }
+  // Only user input gets the optional resolution reduction. Animation,
+  // turntable rotation, focus presets and a stationary pointer stay sharp.
+  function drag(e){if(e.buttons)motion()}
+  mv.addEventListener('pointermove',drag,{passive:true,capture:true})
+  const ctl=mv[Object.getOwnPropertySymbols(mv).find(k=>k.description==='controls')]
+  const damper=ctl?.radiusDamper, step=damper?.update
+  if(step){
+    // Time-based damping stays consistent across refresh rates. A shorter
+    // angular response keeps rotation close to the cursor, even at 60 Hz.
+    ctl.thetaDamper.setDecayTime(30)
+    ctl.phiDamper.setDecayTime(30)
+    damper.setDecayTime(48)
+    damper.update=function(r,goal,dt){return step.call(this,r,goal,dt,Math.max(.00001,goal))}
+  }
+  function wheel(e){
+    if(!mv.loaded||!mv.cameraControls||mv.disableZoom||!e.deltaY||!damper||!ctl.goalSpherical)return
+    e.preventDefault()
+    e.stopPropagation()
+    motion()
+    const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?mv.clientHeight:1)
+    const delta=Math.max(-.36,Math.min(.36,dy*(e.ctrlKey ? .006 : .00135)))
+    const r=ctl.spherical.radius, goal=ctl.goalSpherical.radius
+    // Reversing the wheel cancels the unfinished distance immediately.
+    if((goal-r)*delta<0 || damper.velocity*delta<0){
+      damper.velocity=0
+      ctl.setOrbit(undefined,undefined,r)
+    }
+    ctl.changeSource='user-interaction'
+    if(lab)ctl.setOrbit(undefined,undefined,ctl.goalSpherical.radius*Math.exp(delta))
+    else ctl.userAdjustOrbit(0,0,delta)
+    ctl.dispatchEvent({type:'user-interaction'})
+  }
+  mv.addEventListener('wheel',wheel,{capture:true,passive:false})
   let interval=0,next=0
   function frame(time){
     if(time+.45<next)return false
@@ -103,10 +201,27 @@ window.portfolioViewport=function(mv,scene,invalidate){
   refresh()
   return {
     update(v){
+      adaptive=!!v.adaptiveQuality
+      if(!adaptive)fullQuality()
+      if(stats.hidden!==!v.showStats){
+        stats.hidden=!v.showStats
+        since=frames=0
+        clearTimeout(idleTimer)
+        idleTimer=0
+        scene.queueRender()
+      }
       const hz=[60,90,120,144,165,240].includes(+v.frameRate)?+v.frameRate:240
       if(interval!==1000/hz){interval=1000/hz;next=0}
     },
     dispose(){
+      mv.removeEventListener('wheel',wheel,true)
+      mv.removeEventListener('pointermove',drag,true)
+      if(step)damper.update=step
+      clearTimeout(idleTimer)
+      clearTimeout(qualityTimer)
+      delete scene.portfolioInteracting
+      if(scene.onAfterRender===after)scene.onAfterRender=previous
+      monitor.remove()
       if(scene.portfolioFrame===frame)delete scene.portfolioFrame
       for(const n of nodes)n.obj.visible=n.original
       if(panel.contains(list))panel.replaceChildren()

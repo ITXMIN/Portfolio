@@ -48,6 +48,8 @@
       <label>起始镜头<select name="start"><option value="0">全景</option><option value="glass">透射对照</option></select></label>
       <label>环境光<select name="env"><option value="umbrella">白伞棚灯</option><option value="workshop">画室</option><option value="neutral">中性光</option></select></label>
       <label><input type="checkbox" name="fineRender"> 精细渲染</label>
+      <label><input type="checkbox" name="adaptiveQuality"> 交互时动态画质</label>
+      <label><input type="checkbox" name="showStats"> 性能面板</label>
       <label><input type="checkbox" name="treeOpen"> 默认打开场景结构</label>
     </div>
     <div id="model-source" hidden>
@@ -71,6 +73,8 @@
       <label>柔和度<input type="range" name="softness" min="0" max="1" step="0.05"><output></output></label>
       <label hidden class="body-mode">原版配色<input type="checkbox" name="originalBody"></label>
       <label>精细渲染<input type="checkbox" name="fineRender"></label>
+      <label title="仅在手动旋转、平移或缩放时降低绘制分辨率，停下后恢复">交互时动态画质<input type="checkbox" name="adaptiveQuality"></label>
+      <label title="查看实际绘制帧率、分辨率、绘制次数和三角形数">性能面板<input type="checkbox" name="showStats"></label>
       <label>默认打开场景结构<input type="checkbox" name="treeOpen"></label>
       <label>景深<input type="checkbox" name="dof"></label>
       <label>焦点偏移<input type="range" name="focusOffset" min="-100" max="100" step="1"><output></output></label>
@@ -257,11 +261,11 @@
  const defaultTone='aces'
  const rateLabel='<label title="视窗帧率上限，实际帧率取决于屏幕和 GPU">视窗上限<select name="frameRate">'+[240,165,144,120,90,60].map(rate=>'<option value="'+rate+'">'+rate+' Hz</option>').join('')+'</select></label>'
  for(const id of ['#model-fields','#lab-fields'])$(id).insertAdjacentHTML('beforeend',rateLabel)
- const fxDefaults={frameRate:'240',fineRender:true,dof:false,focusOffset:0,dofStrength:1,bloom:false,bloomStrength:.55,bloomThreshold:.7,bloomRadius:1.5}
+ const fxDefaults={frameRate:'240',fineRender:true,adaptiveQuality:false,showStats:false,dof:false,focusOffset:0,dofStrength:1,bloom:false,bloomStrength:.55,bloomThreshold:.7,bloomRadius:1.5}
  const modelKeys=['playClip','clip','focusOffset','originalBody','groundMode','treeOpen']
  const viewerKeys=[...Object.keys(fxDefaults).filter(k=>k!=='focusOffset'),'rotationHDR','intensityHDR','metalBoost','surfaceBoost','relativeHDR','exposure','keyLight','shadow','softness','lighting','backdrop','tone','channel','uvScale','wire','wireType','wireColor','singleSide','spin','showTimeline']
  let viewerPreview={}
- 
+
  function modelConfig(c){
    const v={...fxDefaults,treeOpen:false,metalBoost:1,surfaceBoost:1,groundMode:'auto',keyLight:2.4,originalBody:true,spin:true,angle:335,distance:105,backdrop:'#767676',tone:defaultTone,channel:'final',uvScale:1,wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
    // Older saved angles were absolute, including explicit 0°.
@@ -315,18 +319,7 @@
    umbrella:{src:'assets/studio-umbrella.hdr',offline:'umbrellaHDR'},
    workshop:{src:'assets/artist-workshop.hdr',offline:'workshopHDR'}
  }
- function environment(mv,lighting){
-   mv.dataset.lighting=lighting
-   const env=hdrEnvironments[lighting]
-   if(!env){
-     mv.setAttribute('environment-image',lighting==='contrast'?'legacy':'neutral')
-     return
-   }
-   if(location.protocol!=='file:'){
-     mv.setAttribute('environment-image',env.src)
-     return
-   }
-   // Direct local previews cannot fetch a sibling HDR over file://.
+ function offlineEnvironment(env){
    env.ready??=new Promise((resolve,reject)=>{
      const script=document.createElement('script')
      script.src=env.src+'.js'
@@ -338,14 +331,44 @@
      }
      script.onerror=()=>{script.remove();reject(Error('无法读取离线环境图 '+env.src))}
      document.head.append(script)
-   })
-   env.ready.then(url=>{
-     if(mv.isConnected&&mv.dataset.lighting===lighting)mv.setAttribute('environment-image',url)
-   }).catch(error=>{
-     env.ready=null
-     if(mv.dataset.lighting===lighting)delete mv.dataset.lighting
-     console.warn(error)
-   })
+   }).catch(error=>{env.ready=null;throw error})
+   return env.ready
+ }
+ function environment(mv,lighting){
+   mv.dataset.lighting=lighting
+   const request=mv.hdrRequest=(mv.hdrRequest||0)+1
+   const active=()=>mv.isConnected && mv.hdrRequest===request
+   const env=hdrEnvironments[lighting]
+   delete mv.dataset.hdr
+   delete mv.retryEnvironment
+   if(!env){
+     mv.setAttribute('environment-image',lighting==='contrast'?'legacy':'neutral')
+     return
+   }
+   // Cold starts show the model under neutral light. On a switch retain
+   // the previous light until the replacement has actually been decoded.
+   if(!mv.loaded)mv.setAttribute('environment-image','neutral')
+   mv.dataset.hdr='loading'
+   async function start(){
+     if(!active())return
+     try{
+       const url=location.protocol==='file:'?await offlineEnvironment(env):env.src
+       if(!active())return
+       // Preload through the viewer's own promise/texture cache. Switching
+       // edition or lighting cannot let a slower request win the race.
+       await window.ModelViewerElement.portfolioThree.preloadHDR(mv,url)
+       if(!active())return
+       mv.setAttribute('environment-image',url)
+       delete mv.dataset.hdr
+     }catch(error){
+       if(!active())return
+       console.warn('HDR 未载入，保留预览光照',error)
+       mv.retryEnvironment=()=>environment(mv,lighting)
+       mv.dataset.hdr='failed'
+     }
+   }
+   if(mv.loaded)start()
+   else mv.addEventListener('load',()=>requestAnimationFrame(start),{once:true})
  }
  // The bundled model-viewer exposes its Three.js scene via a symbol.
  // Isolate this adapter and guard it when replacing the viewer library.
@@ -723,7 +746,7 @@
      if(option.disabled&&option.value===view.channel)view.channel='final'
    }
    for(const input of modelFields.querySelectorAll('input,select')){
-     if(input.type==='checkbox')input.checked=['treeOpen','wire','singleSide','fineRender','dof','bloom','originalBody'].includes(input.name)?view[input.name]:input.name==='showTimeline'?view.showTimeline!==false:input.name==='spin'?view.spin:(view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches)
+     if(input.type==='checkbox')input.checked=['treeOpen','wire','singleSide','fineRender','adaptiveQuality','showStats','dof','bloom','originalBody'].includes(input.name)?view[input.name]:input.name==='showTimeline'?view.showTimeline!==false:input.name==='spin'?view.spin:(view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches)
      else if(input.name!=='clip')input.value=view[input.name]
      if(input.type==='range')input.nextElementSibling.value=lightValue(input)
    }
@@ -810,7 +833,8 @@
      for(const s of samples)start.add(new Option(String(s.id).padStart(2,'0')+' '+s.title,s.id))
      for(const input of labFields.querySelectorAll('select'))input.value=c.lab?.[input.name]??input.options[0].value
      labFields.querySelector('[name=fineRender]').checked=c.lab?.fineRender!==false
-     labFields.querySelector('[name=treeOpen]').checked=!!c.lab?.treeOpen
+     for(const name of ['treeOpen','adaptiveQuality','showStats'])
+       labFields.querySelector('[name="'+name+'"]').checked=!!c.lab?.[name]
    }
    const model=selected.endsWith(':model')&&labFields.hidden
    $('#model-source').hidden=!model

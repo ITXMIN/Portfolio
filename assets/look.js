@@ -239,18 +239,47 @@
     const T=window.ModelViewerElement?.portfolioThree
     if(!T?.Target)return
     const matrix=scene.matrixWorld.clone()
-    let snapshot
+    const viewMatrix=matrix.clone(), box=scene.boundingBox.clone()
+    let snapshot,pending
+    function supported(renderer,camera,source){
+      return render.enabled && !scene.overrideMaterial && source && !source.samples &&
+        !camera.isArrayCamera && !renderer.xr.isPresenting
+    }
+    // Between snapshots only the last glass group and the newly composited
+    // alpha meshes can change the colour buffer. Never reuse old frame pixels.
+    function dirtyRect(group,back,camera,w,h){
+      let x=w,y=h,right=0,top=0
+      for(const {object,geometry} of [...group,...back]){
+        if(object.isSkinnedMesh||object.isInstancedMesh||object.isBatchedMesh||
+           object.morphTargetInfluences||!object.isMesh)return null
+        if(!geometry.boundingBox)geometry.computeBoundingBox()
+        if(!geometry.boundingBox)return null
+        viewMatrix.multiplyMatrices(camera.matrixWorldInverse,object.matrixWorld)
+        box.copy(geometry.boundingBox).applyMatrix4(viewMatrix)
+        if(box.max.z>=-camera.near)return null
+        box.applyMatrix4(camera.projectionMatrix)
+        x=Math.min(x,Math.floor((box.min.x+1)*w*.5)-2)
+        y=Math.min(y,Math.floor((box.min.y+1)*h*.5)-2)
+        right=Math.max(right,Math.ceil((box.max.x+1)*w*.5)+2)
+        top=Math.max(top,Math.ceil((box.max.y+1)*h*.5)+2)
+      }
+      const min={x:Math.max(0,x),y:Math.max(0,y)},max={x:Math.min(w,right),y:Math.min(h,top)}
+      return max.x>min.x&&max.y>min.y?{min,max}:null
+    }
     function render(renderer,items,camera,targets,draw,mipmaps,transparent=[]){
       render.layers=1
       const source=targets[camera.id]
-      if(!render.enabled || scene.overrideMaterial || !source ||
-         source.samples || camera.isArrayCamera || renderer.xr.isPresenting)return false
+      let dirty=!!source&&pending===source
+      pending=null
+      if(!supported(renderer,camera,source)){
+        if(dirty)mipmaps(source)
+        return false
+      }
       // Three draws BLEND after transmission. Include only real model meshes
       // behind a pane in its refraction input. MASK is already in opaque depth.
       const blends=transparent.filter(({object,material})=>
         object.isMesh && !material.isShadowMaterial && material.opacity>0 &&
         object!==scene.shadow?.floor && material.depthTest)
-      if(items.length<2 && !blends.length)return false
       // Allocate layers nearest first, then draw in Three's back-to-front order.
       // At the pass limit only the farthest panes share a capture.
       const groups=[[]], bounds=[]
@@ -275,7 +304,10 @@
         groups[groups.length-1].push(item)
         bounds.push(box)
       }
-      if(groups.length===1 && !blends.length)return false
+      if(groups.length===1 && !blends.length){
+        if(dirty)mipmaps(source)
+        return false
+      }
       groups.reverse()
       for(const group of groups)group.reverse()
       render.layers=groups.length
@@ -298,29 +330,44 @@
             renderer.setRenderTarget(source)
             renderer.toneMapping=0
             draw(back,scene,camera)
-            mipmaps(source)
+            dirty=true
           }finally{
             renderer.toneMapping=tone
             renderer.setRenderTarget(target,face,level)
           }
         }
-        draw(groups[i],scene,camera)
-        if(i===groups.length-1)break
+        if(i===groups.length-1){
+          if(dirty)mipmaps(source)
+          draw(groups[i],scene,camera)
+          break
+        }
+        // copyTextureToTexture generates a complete mip chain on snapshot.
+        // Sample it for BOTH the canvas and the next layer, instead of building
+        // the identical chain on source before immediately overwriting it.
+        const rect=i?dirtyRect(groups[i-1],back,camera,source.width,source.height):null
         try{
-          // Read the previous layer from a separate texture. Keep the original
-          // opaque depth buffer so foreground objects still occlude the glass.
-          renderer.copyTextureToTexture(source.texture,snapshot.texture)
-          renderer.setRenderTarget(source)
+          renderer.copyTextureToTexture(source.texture,snapshot.texture,rect,rect?.min??null)
+          renderer.setRenderTarget(target,face,level)
           targets[camera.id]=snapshot
+          draw(groups[i],scene,camera)
+          renderer.setRenderTarget(source)
           renderer.toneMapping=0
           draw(groups[i],scene,camera)
-          mipmaps(source)
+          dirty=true
         }finally{
           renderer.toneMapping=tone
           targets[camera.id]=source
           renderer.setRenderTarget(target,face,level)
         }
       }
+      return true
+    }
+    // Double-sided glass may sample the opaque buffer for the back-face
+    // prepass inside Three.js, before our draw hook. Keep that path intact.
+    render.deferMipmaps=(renderer,items,camera,source)=>{
+      pending=null
+      if(!supported(renderer,camera,source)||items.some(it=>it.material.side===2))return false
+      pending=source
       return true
     }
     scene.portfolioTransmission=render
@@ -812,8 +859,8 @@
     const cleanup=new MutationObserver(()=>{
       if(mv.isConnected&&panel.isConnected)return
       cleanup.disconnect()
-      viewport?.dispose()
       ground?.dispose()
+      viewport?.dispose()
       probe?.dispose()
       layers?.dispose()
       delete mv.portfolioGround

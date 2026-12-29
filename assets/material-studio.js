@@ -2,6 +2,7 @@
 window.mountMaterialStudio=function(root,work,{environment,setLight,rateLabel}){
  const {samples,raw}=work.studio
  const defaults={edition:'full',start:'0',env:'umbrella',fineRender:true,frameRate:'240',treeOpen:false,
+   adaptiveQuality:false,showStats:false,
    channel:'final',wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,uvScale:1,
    tone:'aces',rotationHDR:0,intensityHDR:1,metalBoost:1,surfaceBoost:1,exposure:1,keyLight:2.4,
    shadow:1,softness:1,groundMode:'auto',bloom:false,dof:false,focusOffset:0,dofStrength:1,
@@ -52,10 +53,13 @@ window.mountMaterialStudio=function(root,work,{environment,setLight,rateLabel}){
  for(const [name,title,max,step=0.05] of [
    ['rotationHDR','旋转 HDR',360,1],['intensityHDR','环境光',4],['exposure','曝光',3],['keyLight','主光强度',5],
    ['metalBoost','金属反射',2],['surfaceBoost','材质补光',2],['shadow','阴影强度',2],['softness','柔和度',1],
-   ['fineRender','精细渲染'],['bloom','辉光'],['dof','景深']]){
+   ['fineRender','精细渲染'],['bloom','辉光'],['dof','景深'],
+   ['adaptiveQuality','交互时动态画质'],['showStats','性能面板']]){
    const row=document.createElement('label'), input=document.createElement('input')
    row.textContent=title
    input.name=name
+   if(name==='adaptiveQuality')row.title='手动旋转、平移或缩放时降低绘制分辨率，停下后恢复'
+   if(name==='showStats')row.title='显示实测帧率、分辨率、绘制次数和三角形数'
    if(max){
      Object.assign(input,{type:'range',min:0,max,step})
      row.append(input,document.createElement('output'))
@@ -193,20 +197,7 @@ window.mountMaterialStudio=function(root,work,{environment,setLight,rateLabel}){
    }
    let start
    el.onpointerdown=e=>{start=[e.clientX,e.clientY];manualCamera=true}
-   // Accumulate distance in log space. Keep the lens and orbit target fixed
-   // and let the viewer's time-based damper interpolate on each display tick.
-   el.addEventListener('wheel',e=>{
-     if(!active()||!el.loaded||!e.deltaY)return
-     const c=el[Object.getOwnPropertySymbols(el).find(k=>k.description==='controls')]
-     if(!c?.goalSpherical||!c.setOrbit)return
-     e.preventDefault()
-     e.stopPropagation()
-     manualCamera=true
-     const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1)
-     const delta=Math.max(-.36,Math.min(.36,dy*(e.ctrlKey ? .006 : .00135)))
-     if(c.radiusDamper.velocity*delta<0)c.radiusDamper.velocity=0
-     c.setOrbit(undefined,undefined,c.goalSpherical.radius*Math.exp(delta))
-   },{capture:true,passive:false})
+   el.addEventListener('wheel',()=>{manualCamera=true},{capture:true,passive:true})
    el.onclick=e=>{
      if(!start||!el.loaded||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
      const m=el.materialFromPoint(e.clientX,e.clientY)
@@ -217,14 +208,6 @@ window.mountMaterialStudio=function(root,work,{environment,setLight,rateLabel}){
    el.addEventListener('environment-change',()=>{if(active()&&el.loaded)setLight(el,view)})
    el.addEventListener('load',()=>{
      if(!active())return
-     const controls=el[Object.getOwnPropertySymbols(el).find(k=>k.description==='controls')]
-     if(controls?.radiusDamper){
-       const damper=controls.radiusDamper, step=damper.update
-       // Use the current distance for the settling threshold, not the 60 m
-       // safety limit. Otherwise the final part of close-up zoom snaps.
-       damper.update=function(r,goal,dt){return step.call(this,r,goal,dt,Math.max(.01,goal))}
-       damper.setDecayTime(62)
-     }
      change()
      camera()
      el.jumpCameraToGoal()
@@ -249,7 +232,11 @@ window.mountMaterialStudio=function(root,work,{environment,setLight,rateLabel}){
    if(old?.treeOpen!==config.treeOpen)panel(!!config.treeOpen)
    if(old?.start!==config.start)focus(config.start==='glass'?14:Number(config.start),config.start==='glass')
    if(old?.edition!==config.edition)load(config.edition)
-   else if(old.env!==config.env||old.fineRender!==config.fineRender||old.frameRate!==config.frameRate)
-     change({env:config.env,fineRender:config.fineRender,frameRate:config.frameRate})
+   else{
+     const delta={}
+     for(const k of ['env','fineRender','frameRate','showStats','adaptiveQuality'])
+       if(old[k]!==config[k])delta[k]=config[k]
+     if(Object.keys(delta).length)change(delta)
+   }
  }
 }

@@ -35,7 +35,7 @@ model-viewer,.model-load {width:100%;height:clamp(280px,55vh,620px);background:#
 .sentinel-viewer header {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .sentinel-viewer header h3 {margin:0;font-size:18px}
 .sentinel-viewer header span,.sentinel-viewer small {font-size:12px;color:#59676e}
-.sentinel-viewer .model-stage>:not(.light-tools,.clip-time,.look-inspector) {display:block;height:clamp(320px,60svh,640px);background:radial-gradient(ellipse 92% 115% at 50% 95%,#fff2,transparent 88%),linear-gradient(180deg,#0002,transparent),var(--model-bg,#767676);color:white}
+.sentinel-viewer .model-stage>:not(.light-tools,.clip-time,.look-inspector,.viewer-monitor) {display:block;height:clamp(320px,60svh,640px);background:radial-gradient(ellipse 92% 115% at 50% 95%,#fff2,transparent 88%),linear-gradient(180deg,#0002,transparent),var(--model-bg,#767676);color:white}
 #layout-panel #model-fields label {grid-template-columns:65px 1fr 42px}
 #model-fields input[type=checkbox] {justify-self:start}
 .sentinel-viewer small {display:block;margin-top:10px;text-align:right}

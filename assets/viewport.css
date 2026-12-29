@@ -30,3 +30,14 @@
 @media(max-width:760px) and (orientation:portrait){
  .material-studio:is(:fullscreen,.lab-fit) .scene-tree .scene-list{height:calc(min(37dvh,340px) - 165px);min-height:76px}
 }
+.viewer-monitor{position:absolute;bottom:12px;left:12px;display:grid;justify-items:start;gap:5px;pointer-events:none;color:#f3f6fa;font:12px/1.45 "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:normal}
+.model-stage:has(.clip-time:not([hidden])) .viewer-monitor{bottom:calc(62px + env(safe-area-inset-bottom))}
+.viewer-monitor :is(.view-stats,.hdr-loading,.hdr-retry){padding:6px 10px;border:1px solid #ffffff24;background:#111820ed;border-radius:9px;color:inherit;font:inherit}
+.viewer-monitor :is(.hdr-loading,.hdr-retry),.viewer-monitor [hidden]{display:none}
+.model-stage model-viewer[data-hdr=loading]~.viewer-monitor .hdr-loading,.model-stage model-viewer[data-hdr=failed]~.viewer-monitor .hdr-retry{display:block}
+.viewer-monitor .hdr-retry{cursor:pointer;pointer-events:auto}
+.viewer-monitor .view-stats{min-width:166px;font-variant-numeric:tabular-nums}
+.view-stats>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.view-stats strong{font-size:13px;color:#c0ff35}
+.view-stats>div+div{color:#bdc9d6;font-size:11px;margin-top:1px}
+@media(max-width:600px){.viewer-monitor{left:7px;bottom:8px}}
