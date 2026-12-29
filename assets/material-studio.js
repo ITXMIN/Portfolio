@@ -1,7 +1,7 @@
 // The gallery owns the URL and project order. A sample change only moves the camera.
-window.mountMaterialStudio=function(root,work,{environment,setLight}){
+window.mountMaterialStudio=function(root,work,{environment,setLight,rateLabel}){
  const {samples,raw}=work.studio
- const defaults={edition:'full',start:'0',env:'umbrella',fineRender:true,
+ const defaults={edition:'full',start:'0',env:'umbrella',fineRender:true,frameRate:'240',treeOpen:false,
    channel:'final',wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,uvScale:1,
    tone:'aces',rotationHDR:0,intensityHDR:1,metalBoost:1,surfaceBoost:1,exposure:1,keyLight:2.4,
    shadow:1,softness:1,groundMode:'auto',bloom:false,dof:false,focusOffset:0,dofStrength:1,
@@ -18,16 +18,32 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
        <div class="lab-grid"></div>
      </div>
      <aside>
-       <div class="lab-bar"><strong>灯光与效果</strong><button data-lab="reset">复位</button></div>
+       <div class="lab-bar lab-tabs"><button data-lab="lights">灯光与效果</button><button data-lab="tree">场景结构</button></div>
+       <div class="lab-lighting">
        <label>环境<select data-lab="env"><option value="umbrella">白伞棚灯</option><option value="workshop">画室</option><option value="neutral">中性光</option></select></label>
        <label>色调映射<select data-lab="tone"><option value="aces">ACES</option><option value="linear">线性</option><option value="agx">AgX</option><option value="auto">中性</option></select></label>
+       ${rateLabel}
        <div class="lab-sliders"></div><div class="lab-checks"></div>
+       <button data-lab="reset">复位</button>
        <small data-lab="stats"></small>
+       </div>
+       <div class="scene-tree" hidden></div>
      </aside>
    </div>
    <div class="lab-end"><span data-lab="notice"></span><div><a data-lab="manual" target="_blank" rel="noopener">C4D 导出手册</a><a data-lab="download" download>下载当前 GLB</a></div></div>`
  const at=name=>root.querySelector('[data-lab="'+name+'"]')
  const stage=root.querySelector('.model-stage'), grid=root.querySelector('.lab-grid')
+ const rate=root.querySelector('aside [name=frameRate]')
+ rate.onchange=()=>change({frameRate:rate.value})
+ function panel(tree){
+   root.querySelector('.lab-lighting').hidden=tree
+   root.querySelector('.scene-tree').hidden=!tree
+   at('lights').setAttribute('aria-pressed',String(!tree))
+   at('tree').setAttribute('aria-pressed',String(tree))
+   root.querySelector('aside').scrollTop=0
+ }
+ at('tree').onclick=()=>panel(true)
+ at('lights').onclick=()=>panel(false)
  const manual=window.portfolioDocuments?.find(d=>d.name==='3D 查看器支持与 GLB 导出规范')
  if(manual)at('manual').href=manual.src+(location.protocol==='file:'?'':'?v='+manual.hash)
  else at('manual').remove()
@@ -60,6 +76,7 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
    }
    at('tone').value=view.tone
    at('env').value=view.env
+   rate.value=view.frameRate
    if(!mv)return
    if(mv.dataset.lighting!==view.env)environment(mv,view.env)
    if(!mv.loaded)return
@@ -84,6 +101,7 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
    btn.onclick=()=>{focus(s.id);if(stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start'})}
    grid.append(btn)
  }
+ let manualCamera=false
  function camera(){
    if(!mv?.loaded||!mv.clientWidth||!mv.clientHeight)return
    const s=samples[selected-1], aspect=mv.clientWidth/mv.clientHeight
@@ -94,6 +112,7 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
    mv.cameraOrbit=comparison?'-70deg 78deg '+Math.max(2.65,1.85/aspect)+'m':'0deg '+(s?79:69)+'deg '+radius+'m'
  }
  function focus(n,compare=false){
+   manualCamera=false
    selected=samples[n-1]?n:0
    comparison=compare
    const s=samples[selected-1]
@@ -118,18 +137,24 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
  at('glass').onclick=()=>{change({channel:'final',wire:false});focus(14,true)}
  at('home').onclick=()=>focus(0)
  root.onkeydown=e=>{
+   if(e.key==='Escape'&&root.classList.contains('lab-fit')){
+     e.preventDefault();e.stopPropagation();at('full').click();return
+   }
    if(e.target.matches('input,select,model-viewer'))return
    const key={ArrowLeft:'prev',ArrowRight:'next',Home:'home'}[e.key]
    if(key){e.preventDefault();at(key).click()}
  }
- at('full').onclick=async()=>{
-   if(document.fullscreenElement)await document.exitFullscreen()
-   else if(stage.requestFullscreen)await stage.requestFullscreen()
-   else stage.classList.toggle('lab-fit')
-   at('full').textContent=stage.classList.contains('lab-fit')||document.fullscreenElement?'退出':'全屏'
+ function fullLabel(){
+   at('full').textContent=root.classList.contains('lab-fit')||document.fullscreenElement===root?'退出':'全屏'
  }
- stage.onfullscreenchange=()=>{at('full').textContent=document.fullscreenElement?'退出':'全屏'}
- const resize=new ResizeObserver(camera)
+ at('full').onclick=async()=>{
+   if(document.fullscreenElement===root)await document.exitFullscreen()
+   else if(root.classList.contains('lab-fit'))root.classList.remove('lab-fit')
+   else try{await root.requestFullscreen()}catch{root.classList.add('lab-fit')}
+   fullLabel()
+ }
+ root.onfullscreenchange=fullLabel
+ const resize=new ResizeObserver(()=>{if(!manualCamera)camera()})
  resize.observe(stage)
  const cleanup=new MutationObserver(()=>{
    if(root.isConnected)return
@@ -167,7 +192,21 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
      at('busy').hidden=false
    }
    let start
-   el.onpointerdown=e=>{start=[e.clientX,e.clientY]}
+   el.onpointerdown=e=>{start=[e.clientX,e.clientY];manualCamera=true}
+   // Accumulate distance in log space. Keep the lens and orbit target fixed
+   // and let the viewer's time-based damper interpolate on each display tick.
+   el.addEventListener('wheel',e=>{
+     if(!active()||!el.loaded||!e.deltaY)return
+     const c=el[Object.getOwnPropertySymbols(el).find(k=>k.description==='controls')]
+     if(!c?.goalSpherical||!c.setOrbit)return
+     e.preventDefault()
+     e.stopPropagation()
+     manualCamera=true
+     const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?el.clientHeight:1)
+     const delta=Math.max(-.36,Math.min(.36,dy*(e.ctrlKey ? .006 : .00135)))
+     if(c.radiusDamper.velocity*delta<0)c.radiusDamper.velocity=0
+     c.setOrbit(undefined,undefined,c.goalSpherical.radius*Math.exp(delta))
+   },{capture:true,passive:false})
    el.onclick=e=>{
      if(!start||!el.loaded||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
      const m=el.materialFromPoint(e.clientX,e.clientY)
@@ -178,6 +217,14 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
    el.addEventListener('environment-change',()=>{if(active()&&el.loaded)setLight(el,view)})
    el.addEventListener('load',()=>{
      if(!active())return
+     const controls=el[Object.getOwnPropertySymbols(el).find(k=>k.description==='controls')]
+     if(controls?.radiusDamper){
+       const damper=controls.radiusDamper, step=damper.update
+       // Use the current distance for the settling threshold, not the 60 m
+       // safety limit. Otherwise the final part of close-up zoom snaps.
+       damper.update=function(r,goal,dt){return step.call(this,r,goal,dt,Math.max(.01,goal))}
+       damper.setDecayTime(62)
+     }
      change()
      camera()
      el.jumpCameraToGoal()
@@ -199,8 +246,10 @@ window.mountMaterialStudio=function(root,work,{environment,setLight}){
  root.configure=options=>{
    const old=config
    config={...defaults,...options}
+   if(old?.treeOpen!==config.treeOpen)panel(!!config.treeOpen)
    if(old?.start!==config.start)focus(config.start==='glass'?14:Number(config.start),config.start==='glass')
    if(old?.edition!==config.edition)load(config.edition)
-   else if(old.env!==config.env||old.fineRender!==config.fineRender)change({env:config.env,fineRender:config.fineRender})
+   else if(old.env!==config.env||old.fineRender!==config.fineRender||old.frameRate!==config.frameRate)
+     change({env:config.env,fineRender:config.fineRender,frameRate:config.frameRate})
  }
 }

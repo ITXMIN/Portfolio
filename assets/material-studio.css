@@ -9,8 +9,11 @@
 .material-studio model-viewer{display:block;height:clamp(380px,55cqw,63svh);width:100%;background:transparent;--progress-bar-color:var(--accent);--poster-color:transparent;touch-action:pan-y}
 .material-studio [data-lab=busy]{position:absolute;top:47%;width:100%;text-align:center}
 .material-studio [data-lab=full]{position:absolute;top:12px;right:12px;background:#151b21f5;font-size:13px}
-.material-studio .lab-fit{position:fixed;inset:0;z-index:9999}
-.material-studio .model-stage:is(:fullscreen,.lab-fit) model-viewer{height:100dvh}
+.material-studio .lab-bar.lab-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:14px}
+.material-studio .lab-tabs button{font-size:13px;padding:7px 3px}
+.material-studio [data-lab=reset]{float:right;padding:4px 9px;font-size:12px}
+.material-studio [data-lab=stats]{max-width:calc(100% - 50px);line-height:1.4}
+.material-studio [hidden]{display:none!important}
 .material-studio aside{background:#1d232b;border:1px solid #ffffff12;border-radius:14px;padding:14px;align-self:start}
 .material-studio aside label{display:grid;grid-template-columns:60px minmax(0,1fr) 38px;gap:6px;align-items:center;margin:11px 0;font-size:13px}
 .material-studio aside select{grid-column:2/-1;width:100%;min-width:0;padding:6px 8px}
@@ -52,4 +55,28 @@
  .material-studio>.lab-bar select{width:100%}
  .material-studio [data-lab=full]{right:7px;top:8px}
  .material-studio .lab-end a{margin:0 12px 0 0}
+}
+#detail .material-studio:is(:fullscreen,.lab-fit){
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;
+ transform:none!important;margin:0!important;z-index:9999;padding:12px;border-radius:0;box-sizing:border-box;
+ display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;gap:10px
+}
+.material-studio:is(:fullscreen,.lab-fit) .lab-body{grid-template-columns:minmax(0,1fr) 282px;min-height:0;margin:0;gap:10px}
+.material-studio:is(:fullscreen,.lab-fit) .lab-main{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.material-studio:is(:fullscreen,.lab-fit) :is(.lab-grid,.lab-end){display:none}
+.material-studio:is(:fullscreen,.lab-fit) [data-lab=spec]{min-height:0;padding:8px 6px 0}
+.material-studio:is(:fullscreen,.lab-fit) model-viewer{position:absolute;inset:0;height:100%;width:100%}
+.material-studio:is(:fullscreen,.lab-fit) aside{max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.material-studio:is(:fullscreen,.lab-fit) .lab-tabs{position:sticky;top:-14px;background:#1d232b;padding:8px 0;z-index:1;margin:-8px 0 2px}
+@media(max-width:760px) and (orientation:portrait){
+ .material-studio:is(:fullscreen,.lab-fit) .lab-body{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) min(37dvh,340px)}
+ .material-studio:is(:fullscreen,.lab-fit) aside{height:100%}
+ .material-studio:is(:fullscreen,.lab-fit) [data-lab=spec] div{display:none}
+}
+@media(max-height:510px){
+ #detail .material-studio:is(:fullscreen,.lab-fit){padding:6px;gap:6px}
+ .material-studio:is(:fullscreen,.lab-fit) .lab-body{grid-template-columns:minmax(0,1fr) min(240px,42vw)}
+ .material-studio:is(:fullscreen,.lab-fit) [data-lab=spec]{display:none}
+ .material-studio:is(:fullscreen,.lab-fit) aside{padding:8px}
+ .material-studio:is(:fullscreen,.lab-fit) .lab-tabs{top:-8px}
 }

@@ -8,7 +8,7 @@ function ensureViewer(){
  if(customElements.get('model-viewer'))return Promise.resolve()
  return viewerReady??=new Promise((resolve,reject)=>{
    const script=document.createElement('script')
-   script.src='assets/vendor/model-viewer-umd.min.js?v=183fx4'
+   script.src='assets/vendor/model-viewer-umd.min.js?v=183fx5'
    script.onload=resolve
    script.onerror=()=>{viewerReady=null;reject(Error('查看器载入失败'))}
    document.head.append(script)

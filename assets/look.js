@@ -240,11 +240,17 @@
     if(!T?.Target)return
     const matrix=scene.matrixWorld.clone()
     let snapshot
-    function render(renderer,items,camera,targets,draw,mipmaps){
+    function render(renderer,items,camera,targets,draw,mipmaps,transparent=[]){
       render.layers=1
       const source=targets[camera.id]
-      if(!render.enabled || scene.overrideMaterial || items.length<2 || !source ||
+      if(!render.enabled || scene.overrideMaterial || !source ||
          source.samples || camera.isArrayCamera || renderer.xr.isPresenting)return false
+      // Three draws BLEND after transmission. Include only real model meshes
+      // behind a pane in its refraction input. MASK is already in opaque depth.
+      const blends=transparent.filter(({object,material})=>
+        object.isMesh && !material.isShadowMaterial && material.opacity>0 &&
+        object!==scene.shadow?.floor && material.depthTest)
+      if(items.length<2 && !blends.length)return false
       // Allocate layers nearest first, then draw in Three's back-to-front order.
       // At the pass limit only the farthest panes share a capture.
       const groups=[[]], bounds=[]
@@ -260,7 +266,7 @@
         if(!geometry.boundingBox)geometry.computeBoundingBox()
         const box=geometry.boundingBox.clone().applyMatrix4(object.matrixWorld).applyMatrix4(matrix)
         // Only projected X/Y overlap matters. Separated panes never share Z.
-        if(bounds.some(other=>
+        if(blends.some(a=>a.z>items[k+1]?.z && a.z<=item.z) || bounds.some(other=>
           other.min.x<=box.max.x && other.max.x>=box.min.x &&
           other.min.y<=box.max.y && other.max.y>=box.min.y)){
           groups.push([])
@@ -269,19 +275,35 @@
         groups[groups.length-1].push(item)
         bounds.push(box)
       }
-      if(groups.length===1)return false
+      if(groups.length===1 && !blends.length)return false
       groups.reverse()
       for(const group of groups)group.reverse()
       render.layers=groups.length
       const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
       const tone=renderer.toneMapping
-      snapshot??=new T.Target(source.width,source.height,{
-        type:source.texture.type,colorSpace:source.texture.colorSpace,
-        minFilter:source.texture.minFilter,generateMipmaps:true,depthBuffer:false
-      })
-      snapshot.setSize(source.width,source.height)
-      renderer.initRenderTarget(snapshot)
+      if(groups.length>1){
+        snapshot??=new T.Target(source.width,source.height,{
+          type:source.texture.type,colorSpace:source.texture.colorSpace,
+          minFilter:source.texture.minFilter,generateMipmaps:true,depthBuffer:false
+        })
+        snapshot.setSize(source.width,source.height)
+        renderer.initRenderTarget(snapshot)
+      }
       for(let i=0;i<groups.length;i++){
+        // Advance the background once per depth interval. The final canvas
+        // keeps its normal transparent pass, depth-tested against the panes.
+        const back=blends.filter(a=>a.z>groups[i][0].z && (!i || a.z<=groups[i-1][0].z))
+        if(back.length){
+          try{
+            renderer.setRenderTarget(source)
+            renderer.toneMapping=0
+            draw(back,scene,camera)
+            mipmaps(source)
+          }finally{
+            renderer.toneMapping=tone
+            renderer.setRenderTarget(target,face,level)
+          }
+        }
         draw(groups[i],scene,camera)
         if(i===groups.length-1)break
         try{
@@ -317,6 +339,13 @@
   // has no background. Recover the uncovered area for the CSS backdrop.
   function clearGlass(shader,quality){
     shader.uniforms.fineGlass=quality
+    // The constant slab offset pulls the entire silhouette into the centre
+    // of thick, curved glass. Taper screen displacement at grazing angles,
+    // keeping the authored optical path for absorption and RGB dispersion.
+    const pars=window.ModelViewerElement.portfolioThree?.transmissionPars
+    if(pars)shader.fragmentShader=shader.fragmentShader.replace('#include <transmission_pars_fragment>',
+      pars.replace('vec4 transmittedLight;', 'vec4 transmittedLight = vec4(0.0);')
+        .replaceAll('position + transmissionRay;', 'position + transmissionRay * smoothstep(0.42, 0.94, abs(dot(n, v)));'))
     shader.fragmentShader='uniform bool fineGlass;\n'+shader.fragmentShader.replace('#include <transmission_fragment>',`
       #ifdef USE_TRANSMISSION
         // Soften the refraction LOD only for smooth glass. Reflection uses the
@@ -329,13 +358,13 @@
       #ifdef USE_TRANSMISSION
         material.roughness = surfaceRoughness;
         float uncovered = saturate(2.0 * (1.0 - transmitted.a));
-        if (clearWeight > 0.0) {
+        {
           // Remove the half-white clear color from filtered silhouette pixels.
           vec3 tint = material.diffuseContribution;
           float clearArea = saturate(uncovered / max(0.001, dot(tint, vec3(1.0 / 3.0))));
           vec3 fresnel = EnvironmentBRDF(n, v, material.specularColorBlended, material.specularF90, surfaceRoughness);
           vec3 fringe = (1.0 - fresnel) * tint * (0.5 * clearArea);
-          totalDiffuse -= min(totalDiffuse, fringe * material.transmission) * clearWeight;
+          totalDiffuse -= min(totalDiffuse, fringe * material.transmission);
           // Roll off intense HDR reflections while preserving their color.
           float peak = max(max(totalSpecular.r,totalSpecular.g),totalSpecular.b);
           float over = max(0.0, peak - 0.55);
@@ -347,7 +376,7 @@
         float glint = saturate(max(max(totalSpecular.r,totalSpecular.g),totalSpecular.b));
         float reflection = mix(0.04, 1.0, max(grazing, glint));
         material.transmissionAlpha = 1.0 - through * (1.0 - reflection);
-        totalDiffuse *= 1.0 - through * (1.0 - clearWeight);
+        totalDiffuse /= max(0.08, material.transmissionAlpha);
         totalSpecular /= max(0.08, material.transmissionAlpha);
       #endif
     `)
@@ -463,10 +492,12 @@
     const box=bounds(part), center=box.getCenter(scene.size.clone())
     const diameter=box.getSize(scene.size.clone()).length()
     if(!(diameter>0))return
+    const copies=[]
     let radius=Infinity
     for(const [mesh,mat,g] of meshes){
       if(mesh===part || !mesh.visible || !mat.visible || mat.transparent || mat.transmission>0)continue
       const copy=new T.Mesh(g,mat)
+      copies.push([mesh,copy])
       copy.matrixAutoUpdate=false
       copy.matrix.multiplyMatrices(inverse,mesh.matrixWorld)
       stage.add(copy)
@@ -533,6 +564,13 @@
     }
     scene.onBeforeRender=pre
     return {material:part.material,uniforms,
+      invalidate(){
+        for(const [mesh,copy] of copies){
+          copy.visible=true
+          for(let n=mesh;n;n=n.parent)if(!n.visible){copy.visible=false;break}
+        }
+        dirty=true
+      },
       update(on){
         enabled=on
         if(!on){
@@ -572,6 +610,10 @@
     }
     const ground=window.createGroundLight?.(mv,scene,meshes)
     mv.portfolioGround=ground
+    const viewport=window.portfolioViewport?.(mv,scene,()=>{
+      ground?.invalidate()
+      probe?.invalidate()
+    })
     // C4D can export 4K maps with plain LINEAR minification. Without mipmaps
     // subpixel normal/roughness detail turns into moving specular sparkles.
     const linear=1006, trilinear=1008 // Three.LinearFilter, LinearMipmapLinearFilter
@@ -651,8 +693,7 @@
     }
     const all=[...materials], lit=all.filter(m=>m.isMeshStandardMaterial)
     const glassMats=lit.filter(m=>m.transmission>0)
-    const layers=glassMats.length && meshes.filter(([,m])=>
-      Array.isArray(m)?m.some(s=>s.transmission>0):m.transmission>0).length>1?layeredGlass(scene):null
+    const layers=glassMats.length?layeredGlass(scene):null
     const available={
       pbr:lit.length,transmission:glassMats.length,
       volume:glassMats.some(m=>Number.isFinite(m.attenuationDistance)&&m.attenuationDistance>0),
@@ -771,6 +812,7 @@
     const cleanup=new MutationObserver(()=>{
       if(mv.isConnected&&panel.isConnected)return
       cleanup.disconnect()
+      viewport?.dispose()
       ground?.dispose()
       probe?.dispose()
       layers?.dispose()
@@ -787,6 +829,7 @@
     cleanup.observe(document.body,{subtree:true,childList:true})
     return view=>{
       latest=view
+      viewport?.update(view)
       ground?.update(view)
       const lit=view.channel==='final'||view.channel==='raw'
       layers?.update(lit,view.fineRender!==false)

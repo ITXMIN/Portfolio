@@ -48,6 +48,7 @@
       <label>起始镜头<select name="start"><option value="0">全景</option><option value="glass">透射对照</option></select></label>
       <label>环境光<select name="env"><option value="umbrella">白伞棚灯</option><option value="workshop">画室</option><option value="neutral">中性光</option></select></label>
       <label><input type="checkbox" name="fineRender"> 精细渲染</label>
+      <label><input type="checkbox" name="treeOpen"> 默认打开场景结构</label>
     </div>
     <div id="model-source" hidden>
       <input id="model-file" type="file" accept=".glb,model/gltf-binary" hidden>
@@ -70,6 +71,7 @@
       <label>柔和度<input type="range" name="softness" min="0" max="1" step="0.05"><output></output></label>
       <label hidden class="body-mode">原版配色<input type="checkbox" name="originalBody"></label>
       <label>精细渲染<input type="checkbox" name="fineRender"></label>
+      <label>默认打开场景结构<input type="checkbox" name="treeOpen"></label>
       <label>景深<input type="checkbox" name="dof"></label>
       <label>焦点偏移<input type="range" name="focusOffset" min="-100" max="100" step="1"><output></output></label>
       <label>虚化强度<input type="range" name="dofStrength" min="0" max="3" step="0.05"><output></output></label>
@@ -253,13 +255,15 @@
  }
  const hdrZero=70
  const defaultTone='aces'
- const fxDefaults={fineRender:true,dof:false,focusOffset:0,dofStrength:1,bloom:false,bloomStrength:.55,bloomThreshold:.7,bloomRadius:1.5}
- const modelKeys=['playClip','clip','focusOffset','originalBody','groundMode']
+ const rateLabel='<label title="视窗帧率上限，实际帧率取决于屏幕和 GPU">视窗上限<select name="frameRate">'+[240,165,144,120,90,60].map(rate=>'<option value="'+rate+'">'+rate+' Hz</option>').join('')+'</select></label>'
+ for(const id of ['#model-fields','#lab-fields'])$(id).insertAdjacentHTML('beforeend',rateLabel)
+ const fxDefaults={frameRate:'240',fineRender:true,dof:false,focusOffset:0,dofStrength:1,bloom:false,bloomStrength:.55,bloomThreshold:.7,bloomRadius:1.5}
+ const modelKeys=['playClip','clip','focusOffset','originalBody','groundMode','treeOpen']
  const viewerKeys=[...Object.keys(fxDefaults).filter(k=>k!=='focusOffset'),'rotationHDR','intensityHDR','metalBoost','surfaceBoost','relativeHDR','exposure','keyLight','shadow','softness','lighting','backdrop','tone','channel','uvScale','wire','wireType','wireColor','singleSide','spin','showTimeline']
  let viewerPreview={}
  
  function modelConfig(c){
-   const v={...fxDefaults,metalBoost:1,surfaceBoost:1,groundMode:'auto',keyLight:2.4,originalBody:true,spin:true,angle:335,distance:105,backdrop:'#767676',tone:defaultTone,channel:'final',uvScale:1,wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
+   const v={...fxDefaults,treeOpen:false,metalBoost:1,surfaceBoost:1,groundMode:'auto',keyLight:2.4,originalBody:true,spin:true,angle:335,distance:105,backdrop:'#767676',tone:defaultTone,channel:'final',uvScale:1,wire:false,wireType:'tri',wireColor:'#c0ff35',singleSide:false,lighting:'umbrella',rotationHDR:0,intensityHDR:1,...presets.umbrella,...c.modelView}
    // Older saved angles were absolute, including explicit 0°.
    if(c.modelView?.rotationHDR!=null&&!v.relativeHDR)v.rotationHDR=(v.rotationHDR-hdrZero+360)%360
    v.relativeHDR=true
@@ -558,8 +562,9 @@
      box.append(fx)
      for(const name of [...Object.keys(fxDefaults),'originalBody']){
        const label=modelFields.querySelector('[name="'+name+'"]').parentElement.cloneNode(true)
-       const input=label.querySelector('input')
-       input.oninput=()=>changeLight(el,{[name]:input.type==='checkbox'?input.checked:input.valueAsNumber})
+       const input=label.querySelector('input,select')
+       if(name==='frameRate')input.style.cssText='grid-column:2/-1;width:100%'
+       input.oninput=()=>changeLight(el,{[name]:name==='frameRate'?input.value:input.type==='checkbox'?input.checked:input.valueAsNumber})
        if(name==='originalBody'){
          label.firstChild.textContent='原版配色 · 关闭后机身受光'
          sheet.prepend(label)
@@ -568,7 +573,14 @@
      }
      fx.insertAdjacentHTML('beforeend','<small>点击模型对焦，向左调近，向右调远。</small><button type="button" class="fx-final">切回最终渲染查看效果</button>')
      fx.querySelector('.fx-final').onclick=()=>changeLight(el,{channel:'final',wire:false})
-     const panels=[[toggle,sheet,'灯光'],[effects,fx,'效果']]
+     const structure=document.createElement('button'),tree=document.createElement('div')
+     structure.type='button'
+     structure.className='scene-toggle'
+     structure.title='场景结构'
+     tree.className='light-sheet scene-tree'
+     rail.append(structure)
+     box.append(tree)
+     const panels=[[toggle,sheet,'灯光'],[effects,fx,'效果'],[structure,tree,'结构']]
      function show(active){
        for(const [button,tab,title] of panels){
          tab.hidden=active!==tab
@@ -578,6 +590,7 @@
        updateSpin(el)
      }
      for(const [button,tab] of panels)button.onclick=()=>show(tab.hidden?tab:null)
+     box.startTree=open=>show(open?tree:null)
      show(null)
      box.onkeydown=e=>{
        const active=panels.find(([,tab])=>!tab.hidden)
@@ -586,13 +599,18 @@
      reset.onclick=()=>changeLight(el,{rotationHDR:0,intensityHDR:1,metalBoost:1,surfaceBoost:1,keyLight:2.4,groundMode:'auto',tone:defaultTone,...presets[modelConfigFor(el).lighting]})
      el.querySelector('.model-stage').append(box)
    }
+   if(box.treeDefault!==!!view.treeOpen){
+     box.treeDefault=!!view.treeOpen
+     box.startTree(box.treeDefault)
+   }
+   box.querySelector('[name=frameRate]').value=view.frameRate
    box.querySelector('[name=lighting]').value=view.lighting
    box.querySelector('[name=groundMode]').value=view.groundMode
    box.querySelector('[name=tone]').value=view.tone
    box.querySelector('[name=backdrop]').value=view.backdrop
    box.querySelector('.fx-final').hidden=view.channel==='final'&&!view.wire
    box.querySelector('.body-mode').hidden=!el.hasAttribute('data-sentinel')
-   for(const input of box.querySelectorAll('.light-sheet input')){
+   for(const input of box.querySelectorAll('.light-sheet input[name]')){
      if(input.type==='checkbox'){input.checked=view[input.name];continue}
      input.value=view[input.name]
      input.nextElementSibling.value=lightValue(input)
@@ -676,7 +694,7 @@
    if(mv.exposure!==view.exposure)mv.exposure=view.exposure
    const meshMode=!!mv.portfolioGround?.activeMode
    const auto=box.querySelector('[name=groundMode] option')
-   const label=mv.portfolioGround?.floor?'自动 · 模型内投影':'自动 · 底部阴影'
+   const label=mv.portfolioGround?.floor?'自动 · 模型内投影':'自动 · HDR 地面投影'
    if(auto.textContent!==label)auto.textContent=label
    box.querySelector('[name=keyLight]').closest('label').hidden=!meshMode
    const baseShadow=meshMode&&!mv.portfolioGround.contact?0:view.shadow
@@ -705,7 +723,7 @@
      if(option.disabled&&option.value===view.channel)view.channel='final'
    }
    for(const input of modelFields.querySelectorAll('input,select')){
-     if(input.type==='checkbox')input.checked=['wire','singleSide','fineRender','dof','bloom','originalBody'].includes(input.name)?view[input.name]:input.name==='showTimeline'?view.showTimeline!==false:input.name==='spin'?view.spin:(view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches)
+     if(input.type==='checkbox')input.checked=['treeOpen','wire','singleSide','fineRender','dof','bloom','originalBody'].includes(input.name)?view[input.name]:input.name==='showTimeline'?view.showTimeline!==false:input.name==='spin'?view.spin:(view.playClip??!matchMedia('(prefers-reduced-motion:reduce)').matches)
      else if(input.name!=='clip')input.value=view[input.name]
      if(input.type==='range')input.nextElementSibling.value=lightValue(input)
    }
@@ -733,7 +751,7 @@
    const c=state(id)
    if(el.matches('.material-studio')){
      const work=features.get(+detail.dataset.project)
-     if(!el.configure)window.mountMaterialStudio(el,work,{environment,setLight})
+     if(!el.configure)window.mountMaterialStudio(el,work,{environment,setLight,rateLabel})
      el.configure(c.lab||{})
    }
    if(el.matches('.sentinel-viewer'))configureModel(el,c)
@@ -791,7 +809,8 @@
      start.length=2
      for(const s of samples)start.add(new Option(String(s.id).padStart(2,'0')+' '+s.title,s.id))
      for(const input of labFields.querySelectorAll('select'))input.value=c.lab?.[input.name]??input.options[0].value
-     labFields.querySelector('input').checked=c.lab?.fineRender!==false
+     labFields.querySelector('[name=fineRender]').checked=c.lab?.fineRender!==false
+     labFields.querySelector('[name=treeOpen]').checked=!!c.lab?.treeOpen
    }
    const model=selected.endsWith(':model')&&labFields.hidden
    $('#model-source').hidden=!model

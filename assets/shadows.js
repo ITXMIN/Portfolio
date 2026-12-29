@@ -30,7 +30,8 @@
   }
 
   window.createGroundLight=(mv,scene,meshes)=>{
-    const Sun=window.ModelViewerElement?.portfolioThree?.Sun
+    const T=window.ModelViewerElement?.portfolioThree
+    const Sun=T?.Sun
     if(!Sun || !scene.target || !scene.boundingBox)return
     const info=inspect(scene,meshes)
     if(!info)return
@@ -38,8 +39,26 @@
     const center=body.getCenter(scene.size.clone())
     const span=Math.max(.00001,body.getSize(scene.size.clone()).length())
     const animated=mv.availableAnimations?.length>0
-    let sun,active=false,previous='',lastTime,lastClip,restore,contact=false,contactMap
+    let sun,catcher,active=false,previous='',lastTime,lastClip,restore,contact=false,contactMap
     const visible=[]
+    function groundPlane(){
+      // Use the bundled renderer's ShadowMaterial shader. Its thin wrapper
+      // class was tree-shaken, but the material base and shader are bundled.
+      const material=new T.Basic({color:0x05070a,transparent:true,depthWrite:false,toneMapped:false})
+      material.isMeshBasicMaterial=false
+      material.isShadowMaterial=true
+      material.type='ShadowMaterial'
+      const plane=new T.Mesh(new T.Plane(span*4,span*4),material)
+      plane.name='Portfolio shadow catcher'
+      plane.rotation.x=-Math.PI/2
+      plane.position.set(center.x,scene.boundingBox.min.y-span*.0002,center.z)
+      plane.receiveShadow=true
+      plane.renderOrder=-1
+      plane.raycast=()=>{}
+      // A sibling of the GLB, excluded from framing, picking and channel views.
+      scene.target.add(plane)
+      return plane
+    }
     function init(){
       sun=new Sun(0xfff8ed,0)
       sun.name='Portfolio key light'
@@ -128,12 +147,15 @@
       activeMode:false,
       contact:false,
       floor:floor.size>0,
+      invalidate(){if(sun)sun.shadow.needsUpdate=true},
       update(v){
-        const use=v.groundMode==='mesh'||(v.groundMode==='auto' && floor.size>0)
+        const use=v.groundMode==='mesh'||v.groundMode==='auto'
+        const project=v.groundMode==='auto' && !floor.size
         const lit=use && (v.channel==='final'||v.channel==='raw')
         const enabled=lit && v.keyLight>0
         this.activeMode=use
         this.contact=contact=enabled && floor.size>0 && !animated && v.fineRender!==false && v.shadow>0
+        if(catcher)catcher.visible=false
         if(!enabled){
           if(active){
             active=false
@@ -144,8 +166,13 @@
           return
         }
         if(!sun)init()
+        if(project && v.shadow>0){
+          catcher??=groundPlane()
+          catcher.visible=true
+          catcher.material.opacity=Math.min(.72,.40*v.shadow)*Math.min(1,v.keyLight)
+        }
         const s=sun.shadow
-        const resolution=v.fineRender!==false && mv.clientWidth>650 && !animated?1024:512
+        const resolution=v.fineRender!==false && mv.clientWidth>650?1024:512
         const key=[v.rotationHDR,resolution,v.shadow>0].join('/')
         if(!active || key!==previous){
           for(const {mesh,opaque} of entries){
@@ -173,6 +200,11 @@
         if(!sun)return
         restore()
         resetMeshes()
+        if(catcher){
+          catcher.removeFromParent()
+          catcher.geometry.dispose()
+          catcher.material.dispose()
+        }
         sun.removeFromParent()
         sun.target.removeFromParent()
         sun.dispose()
